@@ -71,7 +71,7 @@ Movie-Showcase/
 
 ## Live Demo
 
-Deployed on Vercel: _coming soon_
+Deployed on Vercel: [https://movie-showcase-lyart.vercel.app](https://movie-showcase-lyart.vercel.app)
 
 ---
 
