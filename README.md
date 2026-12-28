@@ -1,41 +1,35 @@
 # Cinematic Showcase
 
-A film discovery site: a cinematic spotlight, ranked and themed carousels, a searchable collection, a watchlist and recommendations. Plain HTML, CSS and JavaScript with one Vercel serverless function; no framework and no build step.
+A film watchlist, viewing diary and review site with accounts, lists, following and a few 3D views built with three.js.
 
-![Cinematic Showcase](docs/screenshot.jpg)
+![Home](docs/screenshot.jpg)
 
-## Features
+## What it does
 
-- Spotlight programme, Top 10 and decade carousels
-- A three.js film strip that lays the collection out in release order; drag it or select a frame (plain scrolling row without WebGL)
-- Search by title or director; filter by genre, decade and running time; sort by rating, year, title, length or your own score
-- Watchlist with watched marks, 1 to 5 stars, private notes, time still to watch, share link, export and import
-- Recommendations scored from your watchlist's genres, directors and stars, with the reason shown
-- Deep links to a film, "Surprise me", light and dark themes, mobile layout
+- 54 films ready to browse, with search, genre, decade and running time filters. Members can add films that are missing.
+- Watchlist, watched and favourite marks, five-star ratings, private notes and a dated diary with rewatches.
+- Public reviews with spoiler cover, "useful" marks and reporting; community average ratings.
+- Ordered lists (public, link only or private), member profiles, following, an activity feed and notifications.
+- A "Tonight" picker, viewing statistics, recommendations, share links, JSON and CSV export, JSON import.
+- Command palette (Ctrl+K), light and dark themes, fallbacks without WebGL and for reduced motion.
 
-## Data
+## Run it
 
-**Classics** is the curated collection of 15 films in `lib/catalog.js`, with posters from TMDB's image CDN.
+    npm install
+    npm run dev     # http://localhost:3000, data kept in .data/ (embedded Postgres)
+    npm test
 
-**Live TMDB** shows current top-rated films. Set the environment variable `TMDB_API_KEY` (a free key from [TMDB](https://www.themoviedb.org/settings/api)) in your Vercel project settings and redeploy. The key is read only by `api/movies.js` and is never sent to the browser. With a key, live mode also searches all of TMDB and shows running time, director, cast and the real trailer. Without it the site stays on the classics. TMDB's list responses have no directors, so live films are recommended by genre.
+## Deploy (Vercel)
 
-This product uses the TMDB API but is not endorsed or certified by TMDB.
+`vercel.json` serves `public/` and routes `/api/*` to one function, `api/index.js`.
 
-## Run locally
+| Variable | Needed | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | Postgres. Every table is created in the `movies` schema on first request. |
+| `TMDB_API_KEY` | no | Adds live TMDB search and details. Kept on the server. |
 
-Needs Node 20 or newer. There is nothing to install.
+Without `DATABASE_URL` in production the API answers 503 with a clear message.
 
-```bash
-npm run dev     # http://localhost:3000
-npm test
-```
+There is no email service: a forgotten password is reset with the recovery code shown at sign-up.
 
-PowerShell, for live data: `$env:TMDB_API_KEY="..."; npm run dev`
-
-## Deploy
-
-Import the repository into Vercel with the default "Other" preset. Live demo: <https://movie-showcase-lyart.vercel.app>
-
-## Limits
-
-The watchlist stays in one browser; there are no accounts. Tests cover the filtering, recommendation and API logic, not the UI.
+Posters come from TMDB's image CDN. This product uses the TMDB API but is not endorsed or certified by TMDB.

@@ -1,0 +1,112 @@
+// The curated collection. Posters are served by TMDB's image CDN.
+const FILMS = [
+  ["Inception", 2010, 8.8, ["Science Fiction","Action","Thriller"], "Christopher Nolan", "9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
+    "A thief who enters the dreams of others to steal secrets from their subconscious."],
+  ["The Shawshank Redemption", 1994, 9.3, ["Drama"], "Frank Darabont", "q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg",
+    "Two imprisoned men bond over a number of years, finding solace and eventual redemption through acts of common decency."],
+  ["The Dark Knight", 2008, 9, ["Action","Crime","Drama"], "Christopher Nolan", "qJ2tW6WMUDux911r6m7haRef0WH.jpg",
+    "When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice."],
+  ["Pulp Fiction", 1994, 8.9, ["Crime","Drama"], "Quentin Tarantino", "d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg",
+    "The lives of two mob hitmen, a boxer, a gangster and his wife, and a pair of diner bandits intertwine in four tales of violence and redemption."],
+  ["Forrest Gump", 1994, 8.8, ["Drama","Romance"], "Robert Zemeckis", "saHP97rTPS5eLmrLQEcANmKrsFl.jpg",
+    "The presidencies of Kennedy and Johnson, the Vietnam War, the Watergate scandal and other historical events unfold from the perspective of an Alabama man with an IQ of 75."],
+  ["The Godfather", 1972, 9.2, ["Crime","Drama"], "Francis Ford Coppola", "3bhkrj58Vtu7enYsRolD1fZdja1.jpg",
+    "The aging patriarch of an organized crime dynasty transfers control of his clandestine empire to his reluctant son."],
+  ["Schindler's List", 1993, 8.9, ["Biography","Drama","History"], "Steven Spielberg", "sF1U4EUQS8YHUYjNl3pMGNIQyr0.jpg",
+    "In German-occupied Poland during World War II, industrialist Oskar Schindler gradually becomes concerned for his Jewish workforce after witnessing their persecution by the Nazis."],
+  ["The Matrix", 1999, 8.7, ["Action","Science Fiction"], "The Wachowskis", "f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
+    "A computer programmer discovers that reality as he knows it is a simulation created by machines to subjugate humanity."],
+  ["Goodfellas", 1990, 8.7, ["Biography","Crime","Drama"], "Martin Scorsese", "aKuFiU82s5ISJpGZp7YkIr3kCUd.jpg",
+    "The story of Henry Hill and his life in the mob, covering his relationship with his wife Karen Hill and his mob partners Jimmy Conway and Tommy DeVito in the Italian-American crime syndicate."],
+  ["The Silence of the Lambs", 1991, 8.6, ["Crime","Drama","Thriller"], "Jonathan Demme", "rplLJ2hPcOQmkFhTqUte0MkEaO2.jpg",
+    "A young F.B.I. cadet must receive the help of an incarcerated and manipulative cannibal killer to help catch another serial killer, a madman who skins his victims."],
+  ["Fight Club", 1999, 8.8, ["Drama"], "David Fincher", "pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg",
+    "An insomniac office worker and a devil-may-care soapmaker form an underground fight club that evolves into something much, much more."],
+  ["The Lord of the Rings: The Return of the King", 2003, 8.9, ["Action","Adventure","Drama"], "Peter Jackson", "rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg",
+    "Gandalf and Aragorn lead the World of Men against Sauron's army to draw his gaze from Frodo and Sam as they approach Mount Doom with the One Ring."],
+  ["Interstellar", 2014, 8.6, ["Adventure","Drama","Science Fiction"], "Christopher Nolan", "gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
+    "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival."],
+  ["The Departed", 2006, 8.5, ["Crime","Drama","Thriller"], "Martin Scorsese", "nT97ifVT2J1yMQmeq20Qblg61T.jpg",
+    "An undercover cop and a mole in the police attempt to identify each other while infiltrating an Irish gang in South Boston."],
+  ["Whiplash", 2014, 8.5, ["Drama","Music"], "Damien Chazelle", "6uSPcdGNA2A6vJmCagXkvnutegs.jpg",
+    "A promising young drummer enrolls at a cut-throat music conservatory where his dreams of greatness are mentored by an instructor who will stop at nothing to realize a student's potential."],
+]
+
+// Theatrical running times in minutes.
+const RUNTIMES = {
+  'Inception': 148,
+  'The Shawshank Redemption': 142,
+  'The Dark Knight': 152,
+  'Pulp Fiction': 154,
+  'Forrest Gump': 142,
+  'The Godfather': 175,
+  "Schindler's List": 195,
+  'The Matrix': 136,
+  'Goodfellas': 145,
+  'The Silence of the Lambs': 118,
+  'Fight Club': 139,
+  'The Lord of the Rings: The Return of the King': 201,
+  'Interstellar': 169,
+  'The Departed': 151,
+  'Whiplash': 106,
+}
+
+export const CATALOG = FILMS.map(([title, year, rating, genres, director, file, overview]) => ({
+  runtime: RUNTIMES[title],
+  id: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title, year, rating, genres, director, overview,
+  poster: `https://image.tmdb.org/t/p/w500/${file}`,
+}))
+
+// Further titles. They carry no collection score: their rating comes from members.
+// [title, year, runtime, genres, director, poster file, synopsis]
+const MORE = [
+  ['Parasite', 2019, 132, ['Comedy', 'Drama', 'Thriller'], 'Bong Joon Ho', '7IiTTgloJzvGI1TAYymCfbfl3vT', 'A struggling family works its way, one job at a time, into the home of a wealthy one.'],
+  ['Spirited Away', 2001, 125, ['Animation', 'Family', 'Fantasy'], 'Hayao Miyazaki', '39wmItIWsg5sZMyRUHLkWBcuVCM', 'A girl has to work in a bathhouse for spirits to free her parents from a curse.'],
+  ['12 Angry Men', 1957, 96, ['Drama'], 'Sidney Lumet', 'ow3wq89wM8qd5X7hWKxiRfsFf9C', 'One juror refuses to agree to a quick guilty verdict and asks the other eleven to look again.'],
+  ['The Godfather Part II', 1974, 202, ['Crime', 'Drama'], 'Francis Ford Coppola', 'hek3koDUyRQk7FIhPXsa6mT2Zc3', "Michael Corleone tightens his grip on the family while his father's rise is told in parallel."],
+  ['The Lord of the Rings: The Fellowship of the Ring', 2001, 178, ['Action', 'Adventure', 'Fantasy'], 'Peter Jackson', '6oom5QYQ2yQTMJIbnvbkBL9cHo6', 'A hobbit sets out with eight companions to destroy a ring that could enslave the world.'],
+  ['The Lord of the Rings: The Two Towers', 2002, 179, ['Action', 'Adventure', 'Fantasy'], 'Peter Jackson', '5VTN0pR8gcqV3EPUHHfMGnJYN9L', 'The broken fellowship fights on three fronts as war comes to Rohan.'],
+  ['Se7en', 1995, 127, ['Crime', 'Mystery', 'Thriller'], 'David Fincher', '6yoghtyTpznpBik8EngEmJskVUO', 'Two detectives track a killer who models each murder on one of the deadly sins.'],
+  ['The Green Mile', 1999, 189, ['Crime', 'Drama', 'Fantasy'], 'Frank Darabont', 'velWPhVMQeQKcxggNEU8YmIo52R', 'A death row guard comes to believe that one of his prisoners has a gift.'],
+  ['Gladiator', 2000, 155, ['Action', 'Adventure', 'Drama'], 'Ridley Scott', 'ty8TGRuvJLPUmAR1H1nRIsgwvim', 'A betrayed Roman general returns to the capital as a gladiator.'],
+  ['Saving Private Ryan', 1998, 169, ['Drama', 'History', 'War'], 'Steven Spielberg', 'uqx37cS8cpHg8U35f9U5IBlrCV3', 'After the Normandy landings a small unit is sent behind enemy lines to bring one soldier home.'],
+  ['Back to the Future', 1985, 116, ['Adventure', 'Comedy', 'Science Fiction'], 'Robert Zemeckis', 'fNOH9f1aA7XRTzl1sAOx9iF553Q', 'A teenager is thrown back to 1955 and has to make sure his parents still meet.'],
+  ['Alien', 1979, 117, ['Horror', 'Science Fiction'], 'Ridley Scott', 'vfrQk5IPloGg1v9Rzbh2Eg3VGyM', 'The crew of a towing ship answers a signal and brings something aboard.'],
+  ['Psycho', 1960, 109, ['Horror', 'Mystery', 'Thriller'], 'Alfred Hitchcock', 'yz4QVqPx3h1hD1DfqqQkCq3rmxW', 'A woman on the run checks into a quiet motel run by a shy young man.'],
+  ['Seven Samurai', 1954, 207, ['Action', 'Adventure', 'Drama'], 'Akira Kurosawa', '8OKmBV5BUFzmozIC3pPWKHy17kx', 'A village hires seven warriors to defend its harvest from bandits.'],
+  ['City of God', 2002, 130, ['Crime', 'Drama'], 'Fernando Meirelles', 'k7eYdWvhYQyRQoU2TB2A2Xu2TfD', 'A young photographer watches two decades of gang war reshape his neighbourhood in Rio.'],
+  ['Toy Story', 1995, 81, ['Animation', 'Comedy', 'Family'], 'John Lasseter', 'uXDfjJbdP4ijW5hWSBrPrlKpxab', "A cowboy doll's place as favourite toy is threatened by a new space ranger."],
+  ['Joker', 2019, 122, ['Crime', 'Drama', 'Thriller'], 'Todd Phillips', 'udDclJoHjfjb8Ekgsd4FDteOkCU', 'A failing comedian in a decaying city slides toward violence.'],
+  ['Dune', 2021, 155, ['Adventure', 'Science Fiction'], 'Denis Villeneuve', 'd5NXSklXo0qyIYkgV94XAgMIckC', 'The heir of a noble house arrives on a desert planet that holds the most valuable substance known.'],
+  ['Mad Max: Fury Road', 2015, 120, ['Action', 'Adventure', 'Science Fiction'], 'George Miller', '8tZYtuWezp8JbcsvHYO0O46tFbo', 'A driver and a drifter flee a warlord across the wasteland.'],
+  ['Blade Runner', 1982, 117, ['Science Fiction', 'Thriller'], 'Ridley Scott', '63N9uy8nd9j7Eog2axPQ8lbr3Wj', 'A detective hunts artificial people in a rain-soaked Los Angeles.'],
+  ['Blade Runner 2049', 2017, 164, ['Drama', 'Science Fiction'], 'Denis Villeneuve', 'gajva2L0rPYkEWjzgFlBXCAVBE5', 'A new blade runner uncovers a secret that leads him to a man missing for thirty years.'],
+  ['Arrival', 2016, 116, ['Drama', 'Mystery', 'Science Fiction'], 'Denis Villeneuve', 'x2FJsf1ElAgr63Y3PNPtJrcmpoe', 'A linguist is asked to speak with visitors before the world loses its nerve.'],
+  ['La La Land', 2016, 128, ['Drama', 'Music', 'Romance'], 'Damien Chazelle', 'uDO8zWDhfWwoFdKS4fzkUJt0Rf0', 'A pianist and an actress fall in love while chasing work in Los Angeles.'],
+  ['The Grand Budapest Hotel', 2014, 100, ['Comedy', 'Drama'], 'Wes Anderson', 'eWdyYQreja6JGCzqHWXpWHDrrPo', 'A concierge and his lobby boy are caught up in the theft of a priceless painting.'],
+  ['Oldboy', 2003, 120, ['Drama', 'Mystery', 'Thriller'], 'Park Chan-wook', 'pWDtjs568ZfOTMbURQBYuT4Qxka', 'Released after fifteen years of unexplained captivity, a man has days to learn why.'],
+  ['Amélie', 2001, 122, ['Comedy', 'Romance'], 'Jean-Pierre Jeunet', 'nSxDa3M9aMvGVLoItzWTepQ5h5d', 'A shy waitress in Paris quietly rearranges the lives of the people around her.'],
+  ['Casablanca', 1942, 102, ['Drama', 'Romance', 'War'], 'Michael Curtiz', '5K7cOHoay2mZusSLezBOY0Qxh8a', 'A bar owner in wartime Morocco is visited by the woman who left him.'],
+  ['2001: A Space Odyssey', 1968, 149, ['Adventure', 'Mystery', 'Science Fiction'], 'Stanley Kubrick', 've72VxNqjGM69Uky4WTo2bK6rfq', 'A mission to Jupiter puts its crew in the hands of the ship computer.'],
+  ['Apocalypse Now', 1979, 147, ['Drama', 'War'], 'Francis Ford Coppola', 'gQB8Y5RCMkv2zwzFHbUJX3kAhvA', 'A captain travels upriver to find a colonel who has made his own kingdom.'],
+  ['The Shining', 1980, 146, ['Horror', 'Thriller'], 'Stanley Kubrick', 'nRj5511mZdTl4saWEPoj9QroTIu', 'A writer takes a job minding an empty hotel over a long winter.'],
+  ['Jurassic Park', 1993, 127, ['Adventure', 'Science Fiction'], 'Steven Spielberg', 'oU7Oq2kFAAlGqbU4VoAE36g4hoI', 'A preview tour of a dinosaur park goes wrong when the fences fail.'],
+  ['Her', 2013, 126, ['Drama', 'Romance', 'Science Fiction'], 'Spike Jonze', 'eCOtqtfvn7mxGl6nfmq4b1exJRc', 'A lonely letter writer falls for the voice of his operating system.'],
+  ['Get Out', 2017, 104, ['Horror', 'Mystery', 'Thriller'], 'Jordan Peele', 'tFXcEccSQMf3lfhfXKSU9iRBpa3', "A weekend meeting his girlfriend's family turns steadily stranger."],
+  ['The Prestige', 2006, 130, ['Drama', 'Mystery', 'Thriller'], 'Christopher Nolan', 'tRNlZbgNCNOpLpbPEz5L8G8A0JN', 'Two rival magicians destroy each other over one impossible trick.'],
+  ['The Truman Show', 1998, 103, ['Comedy', 'Drama'], 'Peter Weir', 'vuza0WqY239yBXOadKlGwJsZJFE', 'A man begins to suspect that his whole life is a television programme.'],
+  ['Coco', 2017, 105, ['Animation', 'Family', 'Music'], 'Lee Unkrich', 'gGEsBPAijhVUFoiNpgZXqRVWJt2', 'A boy who wants to play music crosses into the land of the dead.'],
+  ['WALL·E', 2008, 98, ['Animation', 'Family', 'Science Fiction'], 'Andrew Stanton', 'hbhFnRzzg6ZDmm8YAmxBnQpQIPh', 'The last robot cleaning an abandoned Earth follows a visitor into space.'],
+  ['Everything Everywhere All at Once', 2022, 139, ['Action', 'Comedy', 'Science Fiction'], 'Daniel Kwan and Daniel Scheinert', 'w3LxiVYdWWRvEVdn5RYq6jIqkb1', 'A laundromat owner is pulled across parallel lives during a tax audit.'],
+  ['Oppenheimer', 2023, 180, ['Drama', 'History'], 'Christopher Nolan', '8Gxv8gSFCU0XGDykEGv7zR1n2ua', 'The physicist who led the Manhattan Project reckons with what he built.'],
+]
+
+export const slug = (title) => title.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+export const FILM_SEED = [
+  ...CATALOG.map((m) => ({ ...m, score: m.rating })),
+  ...MORE.map(([title, year, runtime, genres, director, file, overview]) => ({
+    id: slug(title), title, year, runtime, genres, director, overview, score: null,
+    poster: `https://image.tmdb.org/t/p/w500/${file}.jpg`,
+  })),
+]

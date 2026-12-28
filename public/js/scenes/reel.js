@@ -1,5 +1,6 @@
 // The collection as a strip of 35mm film, in release order.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js'
+import { requireWebGL } from './stage.js'
 
 const W = 2.3 // one frame of film
 const H = 4
@@ -32,6 +33,7 @@ function baseTexture(year) {
 }
 
 export async function mountReel(host, { films, onOpen }) {
+  requireWebGL()
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) // throws without WebGL
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
@@ -68,6 +70,7 @@ export async function mountReel(host, { films, onOpen }) {
   caption.append(open)
   bar.append(prev, caption, next)
   host.replaceChildren(canvas, bar)
+  let gone = false
 
   let list = []
   let target = 0
@@ -189,10 +192,25 @@ export async function mountReel(host, { films, onOpen }) {
     if (e.key === 'ArrowRight') go(Math.round(target) + 1)
   })
 
-  new ResizeObserver(resize).observe(host)
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) request() }).observe(host)
+  const sizes = new ResizeObserver(resize)
+  sizes.observe(host)
+  const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting && !gone; if (visible) request() })
+  seen.observe(host)
   await document.fonts?.ready
   resize()
   setFilms(films)
-  return { setFilms }
+  function dispose() {
+    gone = true
+    visible = false
+    cancelAnimationFrame(frame)
+    sizes.disconnect()
+    seen.disconnect()
+    setFilms([])
+    cancelAnimationFrame(frame)
+    frameGeometry.dispose()
+    posterGeometry.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+  return { setFilms, dispose }
 }
