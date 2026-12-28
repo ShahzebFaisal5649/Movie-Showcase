@@ -1,80 +1,39 @@
 # Movie Showcase
 
-**Movie Showcase** is a modern, responsive web app that allows users to browse, search, and explore top-rated movies using either a curated static dataset or real-time data from the [TMDb API](https://www.themoviedb.org/documentation/api). With filtering, sorting, and detailed modals, users can immerse themselves in an engaging cinematic experience.
+Browse films, filter and sort them, keep a watchlist and get recommendations. Plain HTML, CSS and JavaScript with one Vercel serverless function; no framework and no build step.
 
----
+![Movie Showcase](docs/screenshot.jpg)
 
 ## Features
 
-- **Search Movies**: Live search by movie title.
-- **Filter by Genre**: Narrow results using a genre filter.
-- **Sort Options**: Sort movies by **Rating**, **Title**, or **Release Year**.
-- **Static & Dynamic Modes**:
-  - View curated **static data** instantly.
-  - Fetch **live top-rated movies** from TMDb using an API key.
-- **Interactive Modals**: Click any movie to view its full details, including director, rating, genres, year, and synopsis.
-- **Fallbacks**: Graceful error handling for broken images or failed API calls.
-- **Fully Responsive UI**: Built using **Bootstrap 5**, **Font Awesome**, and **Poppins** for a clean and cinematic look.
+- Search by title or director, filter by genre, sort by rating, year or title
+- Watchlist saved in your browser
+- Recommendations scored from your watchlist's genres and directors, with the reason shown
+- Details dialog with similar titles, and a "Surprise me" pick
 
----
+## Data
 
-## Technologies Used
+Without configuration the site shows 12 built-in **fictional** films with generated posters.
 
-- HTML5
-- CSS3
-- JavaScript (ES6+)
-- Bootstrap 5
-- Font Awesome
-- Google Fonts (Poppins)
-- TMDb API
+For live top-rated films, set the environment variable `TMDB_API_KEY` (a free key from [TMDB](https://www.themoviedb.org/settings/api)) in your Vercel project settings, then redeploy. The key is read only by `api/movies.js` and is never sent to the browser. TMDB's top-rated list does not include directors, so live films are recommended by genre.
 
----
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-## How to Run the Project
+## Run locally
 
-### Option 1: Run Locally
+Needs Node 20 or newer. There is nothing to install.
 
-1. **Clone this repository**
-   ```bash
-   git clone https://github.com/ShahzebFaisal5649/Movie-Showcase.git
-   cd Movie-Showcase
-   ```
-
-2. **Open `index.html` in your browser**
-   ```bash
-   start index.html    # For Windows
-   open index.html     # For macOS
-   ```
-
-3. **[Optional] Enable API Mode**
-   - Open `script.js`
-   - Replace this line:
-     ```js
-     const TMDB_API_KEY = "YOUR_TMDB_API_KEY"
-     ```
-     with your actual TMDb API key.
-   - Save the file and reload the browser.
-
----
-
-## Project Structure
-
-```
-Movie-Showcase/
-├── index.html        # Main HTML file
-├── script.js         # JavaScript with data handling & interactivity
-├── styles.css        # Custom styling
-└── README.md         # Project documentation
+```bash
+npm run dev     # http://localhost:3000
+npm test
 ```
 
----
+PowerShell, for live data: `$env:TMDB_API_KEY="..."; npm run dev`
 
-## Live Demo
+## Deploy
 
-Deployed on Vercel: [https://movie-showcase-lyart.vercel.app](https://movie-showcase-lyart.vercel.app)
+Import the repository into Vercel with the default "Other" preset. Live demo: <https://movie-showcase-lyart.vercel.app>
 
----
+## Limits
 
-## License
-
-This project is open source and available for educational purposes.
+The watchlist stays in one browser; there are no accounts. Tests cover the filtering, recommendation and API logic, not the UI.
