@@ -6,17 +6,18 @@ A film discovery site: a cinematic spotlight, ranked and themed carousels, a sea
 
 ## Features
 
-- Rotating spotlight with trailer search links, Top 10 and decade carousels
-- Search by title or director; filter by genre and decade; sort by rating, year or title
-- Watchlist with watched marks and stats, saved in your browser
-- Recommendations scored from your watchlist's genres and directors, with the reason shown
-- Details dialog with similar titles, "Surprise me", light and dark themes, mobile layout
+- Spotlight programme, Top 10 and decade carousels
+- A three.js film strip that lays the collection out in release order; drag it or select a frame (plain scrolling row without WebGL)
+- Search by title or director; filter by genre, decade and running time; sort by rating, year, title, length or your own score
+- Watchlist with watched marks, 1 to 5 stars, private notes, time still to watch, share link, export and import
+- Recommendations scored from your watchlist's genres, directors and stars, with the reason shown
+- Deep links to a film, "Surprise me", light and dark themes, mobile layout
 
 ## Data
 
 **Classics** is the curated collection of 15 films in `lib/catalog.js`, with posters from TMDB's image CDN.
 
-**Live TMDB** shows current top-rated films. Set the environment variable `TMDB_API_KEY` (a free key from [TMDB](https://www.themoviedb.org/settings/api)) in your Vercel project settings and redeploy. The key is read only by `api/movies.js` and is never sent to the browser. Without it the site stays on the classics. TMDB's top-rated list has no directors, so live films are recommended by genre.
+**Live TMDB** shows current top-rated films. Set the environment variable `TMDB_API_KEY` (a free key from [TMDB](https://www.themoviedb.org/settings/api)) in your Vercel project settings and redeploy. The key is read only by `api/movies.js` and is never sent to the browser. With a key, live mode also searches all of TMDB and shows running time, director, cast and the real trailer. Without it the site stays on the classics. TMDB's list responses have no directors, so live films are recommended by genre.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 

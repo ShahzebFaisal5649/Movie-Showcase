@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import handler from './api/movies.js'
 
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/lib/logic.js': 'lib/logic.js', '/lib/catalog.js': 'lib/catalog.js' }
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/lib/logic.js': 'lib/logic.js', '/lib/catalog.js': 'lib/catalog.js', '/reel.js': 'reel.js' }
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 const port = process.env.PORT || 3000
 
