@@ -1,29 +1,36 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { filterAndSort, recommend, toggleSaved } from '../lib/logic.js'
-import { SAMPLE_MOVIES } from '../lib/sample.js'
+import { byDecade, filterAndSort, recommend, toggleSaved, toggleWatched, watchStats } from '../lib/logic.js'
+import { CATALOG } from '../lib/catalog.js'
 import handler, { toMovie } from '../api/movies.js'
 
-const find = (title) => SAMPLE_MOVIES.find((m) => m.title === title)
+const find = (title) => CATALOG.find((m) => m.title === title)
 
 test('search, genre filter and sorting work together', () => {
-  assert.deepEqual(filterAndSort(SAMPLE_MOVIES, { search: 'ellison', sort: 'year' }).map((m) => m.title), ['Signal Nine', 'The Glass Orbit'])
-  assert.ok(filterAndSort(SAMPLE_MOVIES, { genre: 'Crime' }).every((m) => m.genres.includes('Crime')))
-  assert.equal(filterAndSort(SAMPLE_MOVIES)[0].title, 'The Glass Orbit')
+  assert.deepEqual(filterAndSort(CATALOG, { search: 'nolan', sort: 'year' }).map((m) => m.title), ['Interstellar', 'Inception', 'The Dark Knight'])
+  assert.ok(filterAndSort(CATALOG, { genre: 'Crime' }).every((m) => m.genres.includes('Crime')))
+  assert.equal(filterAndSort(CATALOG)[0].title, 'The Shawshank Redemption')
+  assert.ok(byDecade(CATALOG, 1990).every((m) => m.year >= 1990 && m.year <= 1999))
 })
 
 test('recommendations follow the watchlist and skip saved films', () => {
-  assert.deepEqual(recommend(SAMPLE_MOVIES, []), [])
-  const picks = recommend(SAMPLE_MOVIES, [find('The Glass Orbit')])
-  assert.equal(picks[0].movie.title, 'Signal Nine')
-  assert.equal(picks[0].reason, 'Also by Mara Ellison')
-  assert.ok(picks.every((p) => p.movie.title !== 'The Glass Orbit'))
+  assert.deepEqual(recommend(CATALOG, []), [])
+  const picks = recommend(CATALOG, [find('Inception')])
+  assert.equal(picks[0].reason, 'Also by Christopher Nolan')
+  assert.ok(picks.every((p) => p.movie.title !== 'Inception'))
+})
+
+test('watched flags feed the watchlist stats', () => {
+  const list = toggleWatched([find('Inception'), find('Interstellar')], 'inception')
+  const stats = watchStats(list)
+  assert.deepEqual([stats.saved, stats.watched, stats.average.toFixed(1)], [2, 1, '8.7'])
+  assert.equal(watchStats([]).topGenre, null)
 })
 
 test('toggling adds then removes', () => {
-  const one = toggleSaved([], SAMPLE_MOVIES[0])
+  const one = toggleSaved([], CATALOG[0])
   assert.equal(one.length, 1)
-  assert.deepEqual(toggleSaved(one, SAMPLE_MOVIES[0]), [])
+  assert.deepEqual(toggleSaved(one, CATALOG[0]), [])
 })
 
 test('TMDB rows are normalised, including missing fields', () => {
