@@ -5,7 +5,7 @@ import { connectPglite, migrate, qualify } from '../server/db.js'
 import { TABLES } from '../server/schema.js'
 import { FILM_SEED } from '../server/catalog.js'
 import { toMovie, toDetails } from '../server/tmdb.js'
-import { filterAndSort, recommend, libraryStats, tonightPool, toCsv, formatRuntime } from '../public/js/logic.js'
+import { filterAndSort, recommend, libraryStats, tonightPool, toCsv, formatRuntime, runningOrder, icsFile, parseCsv, filmsFromCsv, goalPace, tasteMatch } from '../public/js/logic.js'
 
 delete process.env.TMDB_API_KEY
 let db
@@ -82,7 +82,7 @@ test('watchlist, ratings, notes and diary persist and stay private to their owne
   const mine = (await ann('GET', '/library')).data
   assert.equal(mine.entries[0].note, 'secret note')
   assert.deepEqual(mine.diary.map((d) => d.rewatch), [true, false])
-  assert.deepEqual((await ben('GET', '/library')).data, { entries: [], diary: [] })
+  assert.deepEqual((await ben('GET', '/library')).data, { entries: [], diary: [], goals: {} })
   assert.equal((await ben('DELETE', `/diary/${mine.diary[0].id}`)).status, 404)
   assert.ok(!JSON.stringify((await ben('GET', '/users/ann')).data).includes('secret note'))
   await ann('PUT', '/library/alien', { status: 'want' })
@@ -161,10 +161,92 @@ test('import accepts the old saved list and keeps existing entries', async () =>
     { id: 'tmdb-99', title: 'Imported Film', year: 1999, genres: ['Drama'] },
     null, { id: 'bad' },
   ] })
-  assert.deepEqual(res.data, { added: 2, skipped: 3 })
+  assert.deepEqual(res.data, { added: 2, skipped: 3, viewings: 0 })
   const { entries } = (await ben('GET', '/library')).data
   assert.equal(entries.find((e) => e.film_id === 'inception').stars, 3)
   assert.equal(entries.find((e) => e.film_id === 'the-godfather').note.length, 500)
+})
+
+test('diary entries can be edited, carry where and who with, and count toward a yearly goal', async () => {
+  const cy = client('c')
+  await signup(cy, 'cyd')
+  assert.equal((await cy('POST', '/diary', { film_id: 'alien', watched_on: '2025-02-01', venue: 'cinema', company: 'Sam' })).status, 200)
+  assert.equal((await cy('POST', '/diary', { film_id: 'alien', watched_on: '2025-02-02', venue: 'moon' })).status, 400)
+  const [row] = (await cy('GET', '/library')).data.diary
+  assert.deepEqual([row.venue, row.company], ['cinema', 'Sam'])
+  assert.equal((await ben('PATCH', `/diary/${row.id}`, { watched_on: '2025-02-03' })).status, 404)
+  assert.equal((await cy('PATCH', `/diary/${row.id}`, { watched_on: '2025-02-03', venue: 'home', company: '', rewatch: true })).status, 200)
+  assert.equal((await cy('PUT', '/goal', { year: 2025, target: 40 })).status, 200)
+  assert.equal((await cy('PUT', '/goal', { year: 2025, target: 9999 })).status, 400)
+  const library = (await cy('GET', '/library')).data
+  assert.deepEqual(library.goals, { 2025: 40 })
+  assert.deepEqual([library.diary[0].watched_on, library.diary[0].venue, library.diary[0].rewatch], ['2025-02-03', 'home', true])
+  await cy('PUT', '/goal', { year: 2025, target: 0 })
+  assert.deepEqual((await cy('GET', '/library')).data.goals, {})
+})
+
+test('an import brings viewing dates and adding the same file again changes nothing', async () => {
+  const dee = client('d')
+  await signup(dee, 'dee')
+  const films = [{ id: 'alien', title: 'Alien', stars: 4, viewings: ['2024-05-01', '2025-05-01', 'not-a-date'] }]
+  assert.deepEqual((await dee('POST', '/import', { films })).data, { added: 1, skipped: 0, viewings: 2 })
+  assert.deepEqual((await dee('POST', '/import', { films })).data, { added: 0, skipped: 1, viewings: 0 })
+  assert.deepEqual((await dee('GET', '/library')).data.diary.map((v) => v.rewatch), [true, false])
+})
+
+test('film nights: guests answer without an account, seats are unique and only the host decides', async () => {
+  const host = client('h'), sue = client('s'), kim = client('k')
+  await signup(host, 'hana')
+  const starts_at = new Date(Date.now() + 3 * 86400000).toISOString()
+  assert.equal((await guest('POST', '/nights', { title: 'No', starts_at, films: ['alien'] })).status, 401)
+  assert.equal((await host('POST', '/nights', { title: 'Friday', starts_at, films: [] })).status, 400)
+  assert.equal((await host('POST', '/nights', { title: 'Friday', starts_at: '2020-01-01T20:00:00Z', films: ['alien'] })).status, 400)
+  const { id } = (await host('POST', '/nights', { title: 'Friday', place: 'Flat 2', starts_at, films: ['alien', 'inception'] })).data
+  const first = await sue('POST', `/nights/${id}/rsvp`, { name: 'Sue', seat: 'B3', vote: 'alien' })
+  assert.equal(first.status, 200)
+  assert.ok(first.data.key)
+  assert.equal(first.data.guests[0].mine, true)
+  assert.equal((await kim('POST', `/nights/${id}/rsvp`, { name: 'Kim', seat: 'B3' })).status, 409)
+  assert.equal((await kim('POST', `/nights/${id}/rsvp`, { name: 'Kim', seat: 'Z9' })).status, 400)
+  assert.equal((await kim('POST', `/nights/${id}/rsvp`, { name: 'Kim', vote: 'the-godfather' })).status, 400)
+  const changed = await sue('POST', `/nights/${id}/rsvp`, { name: 'Sue', seat: 'B4', vote: 'inception', key: first.data.key })
+  assert.deepEqual(changed.data.guests.map((g) => g.seat), ['B4'])
+  assert.deepEqual(changed.data.films.map((f) => f.votes), [0, 1])
+  const seen = (await kim('GET', `/nights/${id}`)).data
+  assert.equal(seen.guests[0].mine, false)
+  assert.ok(!JSON.stringify(seen).includes('key_hash') && !JSON.stringify(seen).includes(first.data.key))
+  assert.equal((await kim('DELETE', `/nights/${id}/guests/${seen.guests[0].id}`)).status, 404)
+  assert.equal((await ben('PATCH', `/nights/${id}`, { picked_film: 'alien' })).status, 404)
+  assert.equal((await host('PATCH', `/nights/${id}`, { picked_film: 'the-godfather' })).status, 400)
+  assert.equal((await host('PATCH', `/nights/${id}`, { picked_film: 'inception' })).data.night.picked_film, 'inception')
+  assert.equal((await host('PATCH', `/nights/${id}`, { films: ['alien'] })).data.night.picked_film, null)
+  assert.equal((await host('GET', '/nights')).data.nights[0].going, 1)
+  assert.equal((await host('DELETE', `/nights/${id}/guests/${seen.guests[0].id}`)).data.guests.length, 0)
+  assert.equal((await ben('DELETE', `/nights/${id}`)).status, 404)
+  assert.equal((await host('DELETE', `/nights/${id}`)).status, 200)
+  assert.equal((await guest('GET', `/nights/${id}`)).status, 404)
+})
+
+test('running order, calendar file, CSV import, goal pace and taste match', () => {
+  const start = new Date('2026-05-01T18:00:00Z')
+  const order = runningOrder([{ runtime: 100 }, {}], start, { intro: 10, gap: 20 })
+  assert.deepEqual(order.rows.map((r) => r.start.toISOString().slice(11, 16)), ['18:10', '20:10'])
+  assert.deepEqual([order.minutes, order.rows[1].assumed], [250, true])
+  const ics = icsFile([{ uid: '1', start, end: order.ends, title: 'A; B, C', place: 'x\ny' }], start)
+  assert.match(ics, /DTSTART:20260501T180000Z\r\n/)
+  assert.ok(ics.includes('SUMMARY:A\\; B\\, C') && ics.includes('LOCATION:x\\ny'))
+  assert.deepEqual(parseCsv('a,"b,""c""",d\r\n\r\n1,2,3'), [['a', 'b,"c"', 'd'], ['1', '2', '3']])
+  const known = [{ id: 'alien', title: 'Alien', year: 1979 }]
+  const diary = filmsFromCsv('Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2024-01-02,Alien,1979,u,4.5,,,2024-01-01\n2024-03-02,Alien,1979,u,4,Yes,,2024-03-01\n2024-01-02,Unknown One,2001,u,,,,2024-01-02', known)
+  assert.deepEqual(diary[0], { id: 'alien', title: 'Alien', year: 1979, status: 'watched', stars: 4, viewings: ['2024-01-01', '2024-03-01'] })
+  assert.deepEqual([diary[1].id, diary[1].title, diary[1].stars], [undefined, 'Unknown One', 0])
+  assert.equal(filmsFromCsv('Date,Name,Year,Letterboxd URI\n2024-01-02,Alien,1979,u', known)[0].status, 'want')
+  assert.equal(filmsFromCsv('a,b\n1,2', known), null)
+  assert.deepEqual(goalPace(365, 40, '2026-01-30'), { left: 325, daysLeft: 336, ahead: 10, share: 40 / 365, perWeek: (325 / 336) * 7 })
+  const mine = new Map([['a', { stars: 5 }], ['b', { stars: 1 }], ['c', { stars: 4 }]])
+  const match = tasteMatch([{ id: 'a', theirStars: 5 }, { id: 'b', theirStars: 5 }, { id: 'c', theirStars: 4 }, { id: 'd', theirStars: 5 }], mine)
+  assert.deepEqual([match.shared, match.rated, match.score, match.apart.length, match.toSee.map((f) => f.id)], [3, 3, 67, 1, ['d']])
+  assert.equal(tasteMatch([{ id: 'a', theirStars: 5 }], mine).score, null)
 })
 
 test('password change, recovery code, sign out and account deletion', async () => {

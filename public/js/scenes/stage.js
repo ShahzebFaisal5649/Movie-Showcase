@@ -4,11 +4,12 @@ export const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three
 // Checked before three.js is fetched, so a browser without WebGL goes straight to the plain version.
 export const requireWebGL = () => { if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL is not available') }
 
-export async function createStage(host, { fov = 35, height, shadows = false } = {}) {
+export async function createStage(host, { fov = 35, height, shadows = false, ratio = 2 } = {}) {
   requireWebGL()
-  const THREE = await import(THREE_URL)
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) // throws without WebGL
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  const THREE = await import('three')
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, ratio))
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.shadowMap.enabled = shadows
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const canvas = renderer.domElement
@@ -18,13 +19,16 @@ export async function createStage(host, { fov = 35, height, shadows = false } = 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(fov, 2, 0.1, 200)
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const stage = { THREE, renderer, canvas, scene, camera, still, update: null, onSize: null }
+  const stage = { THREE, renderer, canvas, scene, camera, still, update: null, onSize: null, extra: [] }
   let visible = true
+  let gone = false
   let frame = 0
   let last = 0
 
   function draw(now) {
     frame = 0
+    // A held stage is waiting for its textures and shaders: drawing now would stall the page compiling them.
+    if (gone || stage.hold) return
     const delta = Math.min(0.05, (now - last) / 1000 || 0.016)
     last = now
     // update returns true while it wants more frames.
@@ -32,7 +36,7 @@ export async function createStage(host, { fov = 35, height, shadows = false } = 
     renderer.render(scene, camera)
     if (more && visible) request()
   }
-  const request = () => { frame ||= requestAnimationFrame(draw) }
+  const request = () => { if (!gone) frame ||= requestAnimationFrame(draw) }
   stage.request = request
 
   const resize = () => {
@@ -64,14 +68,19 @@ export async function createStage(host, { fov = 35, height, shadows = false } = 
 
   stage.release = (object) => object.traverse((o) => {
     o.geometry?.dispose()
-    for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose() }
+    for (const m of [o.material].flat()) {
+      if (!m) continue
+      for (const value of Object.values(m)) if (value?.isTexture) value.dispose()
+      m.dispose()
+    }
   })
   stage.dispose = () => {
+    gone = true
     cancelAnimationFrame(frame)
-    visible = false
     sizes.disconnect()
     seen.disconnect()
     stage.release(scene)
+    for (const item of stage.extra) item.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
     canvas.remove()

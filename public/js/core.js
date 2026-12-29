@@ -1,14 +1,14 @@
 // Shared state, API client and DOM helpers. Text is always set with textContent, never parsed as HTML.
 import { ranking, formatRuntime } from './logic.js'
 
-export const state = { user: null, unread: 0, films: [], tmdb: false, entries: new Map(), diary: [] }
+export const state = { user: null, unread: 0, films: [], tmdb: false, entries: new Map(), diary: [], goals: {} }
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, headers } = {}) {
   let response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: { 'X-Requested-With': 'showcase', ...(body && { 'Content-Type': 'application/json' }) },
+      headers: { 'X-Requested-With': 'showcase', ...(body && { 'Content-Type': 'application/json' }), ...headers },
       body: body && JSON.stringify(body),
     })
   } catch {
@@ -45,6 +45,7 @@ const PATHS = {
   home: 'M3 11l9-8 9 8M5 10v10h14V10', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   bookmark: 'M6 3h12v18l-6-4-6 4z', book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   dice: 'M4 4h16v16H4zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01', chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2', people: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M17 11a3 3 0 100-6M18 15a6 6 0 014 6',
+  ticket: 'M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4zM14 7v10', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5', bell: 'M6 16V10a6 6 0 1112 0v6l2 2H4zM10 21h4', plus: 'M12 5v14M5 12h14', check: 'M4 12l5 5L20 6',
   heart: 'M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', close: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01',
 }
@@ -134,10 +135,11 @@ export async function loadFilms() {
 }
 
 export async function loadLibrary() {
-  if (!state.user) { state.entries = new Map(); state.diary = []; return }
+  if (!state.user) { state.entries = new Map(); state.diary = []; state.goals = {}; return }
   const data = await api('/library')
   state.entries = new Map(data.entries.map((e) => [e.film_id, e]))
   state.diary = data.diary
+  state.goals = data.goals || {}
 }
 
 export async function loadSession() {
@@ -277,6 +279,28 @@ export function stars(value, onPick, label = 'Your rating') {
   draw(value)
   return row
 }
+
+export function download(name, type, data) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }))
+  el('a', { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function copyLink(url, message = 'Link copied') {
+  try { await navigator.clipboard.writeText(url); toast(message) } catch { window.prompt('Copy this link', url) }
+}
+
+export const niceTime = (date) => new Date(date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+/** A poster for drawing on a canvas. A separate URL, because the copy <img> cached has no CORS headers. */
+export const loadPoster = (url) => new Promise((done) => {
+  if (!url) return done(null)
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.onload = () => done(img)
+  img.onerror = () => done(null)
+  img.src = `${url}?canvas`
+})
 
 export const emptyState = (title, text, ...actions) => el('div', { class: 'empty' },
   el('div', { class: 'spool', 'aria-hidden': 'true' }), el('h3', { text: title }), el('p', { class: 'muted', text }), el('div', { class: 'actions' }, actions))

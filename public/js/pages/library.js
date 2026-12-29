@@ -1,15 +1,9 @@
-import { el, link, button, state, api, myFilms, card, stars, saveEntry, emptyState, pageHead, posterImage, niceDate, today, confirmModal, loadLibrary, loadFilms, toast, onLibrary, onLeave, keep, filmById, countUp, icon } from '../core.js'
-import { filterAndSort, libraryStats, formatRuntime, toCsv } from '../logic.js'
+import { el, link, button, state, api, myFilms, card, stars, saveEntry, emptyState, pageHead, posterImage, niceDate, today, confirmModal, loadLibrary, loadFilms, toast, onLibrary, onLeave, keep, filmById, countUp, icon, download, openModal, closeModal, form, field, loadPoster } from '../core.js'
+import { filterAndSort, libraryStats, formatRuntime, toCsv, filmsFromCsv } from '../logic.js'
 import { select } from './browse.js'
 
 const view = { tab: 'want', sort: 'added', search: '' }
 const OLD_STORE = 'movie-showcase:watchlist'
-
-function download(name, type, text) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  el('a', { href: url, download: name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 export const exportData = () => myFilms().map((f) => ({
   id: f.id, title: f.title, year: f.year, runtime: f.runtime, genres: f.genres, director: f.director, poster: f.poster, overview: f.overview,
@@ -18,10 +12,17 @@ export const exportData = () => myFilms().map((f) => ({
 }))
 
 export async function importFilms(films) {
-  const { added, skipped } = await api('/import', { method: 'POST', body: { films } })
+  let added = 0, skipped = 0, viewings = 0
+  // Large files go up in parts, so none is cut off.
+  for (let i = 0; i < films.length; i += 300) {
+    const part = await api('/import', { method: 'POST', body: { films: films.slice(i, i + 300) } })
+    added += part.added
+    skipped += part.skipped
+    viewings += part.viewings
+  }
   await loadFilms()
   await loadLibrary()
-  toast(`Added ${added} film${added === 1 ? '' : 's'}${skipped ? `, ${skipped} already there or unreadable` : ''}`)
+  toast(`Added ${added} film${added === 1 ? '' : 's'}${viewings ? ` and ${viewings} viewing${viewings === 1 ? '' : 's'}` : ''}${skipped ? `, ${skipped} already there or unreadable` : ''}`)
 }
 
 async function share() {
@@ -81,17 +82,19 @@ export function watchlist() {
   }
 
   const file = el('input', {
-    type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'Import file',
+    type: 'file', accept: 'application/json,.json,text/csv,.csv', hidden: true, 'aria-label': 'Import file',
     onchange: async () => {
       const picked = file.files[0]
       file.value = ''
       if (!picked) return
       try {
-        if (picked.size > 400000) return toast('That file is too large')
+        if (picked.size > 1_500_000) return toast('That file is too large')
+        const text = await picked.text()
         let films
-        try { films = JSON.parse(await picked.text()) } catch { return toast('That file is not a watchlist') }
-        if (!Array.isArray(films)) return toast('That file is not a watchlist')
-        await importFilms(films)
+        if (/\.csv$/i.test(picked.name)) films = filmsFromCsv(text, state.films)
+        else try { films = JSON.parse(text) } catch { /* reported below */ }
+        if (!Array.isArray(films) || !films.length) return toast('That file is not a watchlist or a film diary export')
+        await importFilms(films.slice(0, 1500))
         draw()
       } catch (e) { toast(e.message) }
     },
@@ -104,7 +107,7 @@ export function watchlist() {
       button('btn ghost', 'Copy share link', share),
       button('btn ghost', 'Export', () => download('watchlist.json', 'application/json', JSON.stringify(exportData(), null, 2))),
       button('btn ghost', 'CSV', () => download('watchlist.csv', 'text/csv', toCsv([['Title', 'Year', 'Director', 'Status', 'Stars', 'Favourite', 'Note'], ...myFilms().map((f) => [f.title, f.year, f.director, f.status, f.stars || '', f.favourite ? 'yes' : '', f.note])]))),
-      button('btn ghost', 'Import', () => file.click()), file),
+      button('btn ghost', 'Import', () => file.click(), { title: 'A JSON export from this site, or the CSV files from Letterboxd' }), file),
     deviceBanner(draw), stats, tabs,
     el('div', { class: 'controls' },
       el('input', { type: 'search', placeholder: 'Search your films', 'aria-label': 'Search your films', value: view.search, oninput: (e) => { view.search = e.target.value; draw() } }),
@@ -112,38 +115,141 @@ export function watchlist() {
     body)
 }
 
+const VENUES = [['', 'Not said'], ['cinema', 'Cinema'], ['home', 'At home'], ['streaming', 'Streaming'], ['festival', 'Festival'], ['other', 'Elsewhere']]
+export const venueName = (key) => (key ? VENUES.find(([k]) => k === key)?.[1] || '' : '')
+export const venueFields = (row = {}) => {
+  const venue = el('select', { name: 'venue' }, VENUES.map(([v, t]) => el('option', { value: v, text: t })))
+  venue.value = row.venue || ''
+  return el('div', { class: 'pair' }, field('Where', venue), field('Who with', el('input', { name: 'company', maxlength: '80', value: row.company || '', placeholder: 'Optional' })))
+}
+
+function editViewing(row, film, after) {
+  openModal(`Edit viewing of ${film.title}`, form('Save viewing', [
+    field('Watched on', el('input', { name: 'watched_on', type: 'date', required: true, max: today(), value: row.watched_on })),
+    venueFields(row),
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', name: 'rewatch', ...(row.rewatch && { checked: true }) }), 'I had seen it before'),
+  ], async (data) => {
+    await api(`/diary/${row.id}`, { method: 'PATCH', body: { ...data, rewatch: !!data.rewatch } })
+    await loadLibrary()
+    closeModal()
+    after()
+  }))
+}
+
+/** A keepsake image of one viewing, drawn in the browser and saved as a PNG. */
+async function ticketStub(row, film) {
+  await document.fonts?.ready
+  const c = document.createElement('canvas')
+  c.width = 1400
+  c.height = 560
+  const g = c.getContext('2d')
+  g.fillStyle = '#fff4d6'
+  g.fillRect(0, 0, 1400, 560)
+  g.fillStyle = '#7a1020'
+  g.fillRect(0, 0, 1400, 92)
+  const poster = await loadPoster(film.poster)
+  if (poster) g.drawImage(poster, 44, 128, 260, 390)
+  const x = poster ? 344 : 60
+  g.fillStyle = '#fff4d6'
+  g.font = '400 52px "Bebas Neue", Impact, sans-serif'
+  g.fillText('CINEMATIC SHOWCASE  ·  ADMIT ONE', 44, 66)
+  g.fillStyle = '#160a0c'
+  let size = 74
+  do { g.font = `700 ${size}px "Bodoni Moda", Georgia, serif`; size -= 4 } while (g.measureText(film.title).width > 1100 - x && size > 30)
+  g.fillText(film.title, x, 210)
+  g.font = '500 32px "Instrument Sans", system-ui, sans-serif'
+  g.fillText([film.year, film.director].filter(Boolean).join('  ·  '), x, 264)
+  const stars = state.entries.get(film.id)?.stars || 0
+  const lines = [['DATE', niceDate(row.watched_on)], ['SEEN', [venueName(row.venue), row.company && `with ${row.company}`].filter(Boolean).join(' ') || (row.rewatch ? 'Again' : 'First time')], ['RATING', stars ? '★'.repeat(stars) : 'Not rated']]
+  lines.forEach(([label, value], i) => {
+    g.fillStyle = '#7a1020'
+    g.font = '400 30px "Bebas Neue", Impact, sans-serif'
+    g.fillText(label, x, 342 + i * 72)
+    g.fillStyle = '#160a0c'
+    g.font = '600 34px "Instrument Sans", system-ui, sans-serif'
+    g.fillText(value.slice(0, 40), x + 140, 342 + i * 72)
+  })
+  // Perforation and notches between the ticket and its stub.
+  g.fillStyle = '#7a1020'
+  for (let y = 112; y < 548; y += 26) g.fillRect(1148, y, 5, 13)
+  g.globalCompositeOperation = 'destination-out'
+  for (const y of [0, 560]) { g.beginPath(); g.arc(1150, y, 30, 0, Math.PI * 2); g.fill() }
+  g.globalCompositeOperation = 'source-over'
+  g.save()
+  g.translate(1275, 325)
+  g.rotate(-Math.PI / 2)
+  g.textAlign = 'center'
+  g.fillStyle = '#160a0c'
+  g.font = '400 76px "Bebas Neue", Impact, sans-serif'
+  g.fillText(`No. ${String(row.id).padStart(5, '0')}`, 0, 0)
+  g.restore()
+  c.toBlob((blob) => download(`ticket-${row.watched_on}.png`, 'image/png', blob))
+}
+
+/** One square per day of the year, shaded by how many films were watched. */
+function yearGrid(year) {
+  const counts = new Map()
+  for (const v of state.diary) if (v.watched_on.startsWith(String(year))) counts.set(v.watched_on, (counts.get(v.watched_on) || 0) + 1)
+  const first = new Date(Date.UTC(year, 0, 1))
+  const days = (Date.UTC(year + 1, 0, 1) - first) / 86400000
+  const cells = Array.from({ length: (first.getUTCDay() + 6) % 7 }, () => el('i', { class: 'pad' }))
+  for (let i = 0; i < days; i++) {
+    const day = new Date(first.getTime() + i * 86400000).toISOString().slice(0, 10)
+    const n = counts.get(day) || 0
+    cells.push(el('i', { class: n ? `l${Math.min(3, n)}` : '', title: `${niceDate(day)}: ${n} film${n === 1 ? '' : 's'}` }))
+  }
+  return el('div', { class: 'year-grid', role: 'img', 'aria-label': `${[...counts.values()].reduce((a, b) => a + b, 0)} viewings on ${counts.size} days in ${year}` }, cells)
+}
+
 export function diary() {
   const body = el('div', {})
+  let year = null
   const draw = () => {
     if (!state.diary.length) {
-      body.replaceChildren(emptyState('No viewings logged', 'Open a film and choose “Log a viewing” to start your diary.', link('/browse', { class: 'btn primary', text: 'Find a film' })))
+      body.replaceChildren(emptyState('No viewings logged', 'Open a film and choose “Log a viewing”, or import your diary from the watchlist page.', link('/browse', { class: 'btn primary', text: 'Find a film' }), link('/watchlist', { class: 'btn ghost', text: 'Import a diary' })))
       return
     }
+    const years = [...new Set(state.diary.map((v) => v.watched_on.slice(0, 4)))]
+    year = years.includes(year) ? year : years[0]
     const months = new Map()
-    for (const v of state.diary) {
+    for (const v of state.diary.filter((v) => v.watched_on.startsWith(year))) {
       const key = v.watched_on.slice(0, 7)
       months.set(key, [...(months.get(key) || []), v])
     }
-    body.replaceChildren(...[...months].map(([month, rows]) => el('section', { class: 'month reveal in' },
-      el('h2', { text: niceDate(`${month}-01`, { month: 'long', year: 'numeric' }) }),
-      el('ol', {}, rows.map((v) => {
-        const film = filmById(v.film_id)
-        if (!film) return null
-        const mine = state.entries.get(film.id)
-        const remove = button('icon-btn', '', () => confirmModal('Remove this viewing?', `${film.title}, ${niceDate(v.watched_on)}`, 'Remove', async () => {
-          await api(`/diary/${v.id}`, { method: 'DELETE' })
-          await loadLibrary()
-          draw()
-        }), { 'aria-label': `Remove ${film.title} on ${niceDate(v.watched_on)}` })
-        remove.append(icon('close'))
-        return el('li', {},
-          el('time', { datetime: v.watched_on }, el('strong', { text: v.watched_on.slice(8) }), niceDate(v.watched_on, { weekday: 'short' })),
-          link(`/film/${film.id}`, { class: 'thumb', 'aria-hidden': 'true', tabindex: '-1' }, posterImage(film)),
-          el('div', {}, link(`/film/${film.id}`, { class: 'title', text: film.title }), el('small', { class: 'muted', text: [film.year, v.rewatch && 'Rewatch'].filter(Boolean).join(' · ') })),
-          el('span', { class: 'score', text: mine?.stars ? '★'.repeat(mine.stars) : '' }),
-          remove)
-      })))))
+    body.replaceChildren(
+      el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Year' }, years.map((y) => button(y === year ? 'on' : '', y, () => { year = y; draw() }, { role: 'tab', 'aria-selected': String(y === year) }))),
+      el('div', { class: 'year-scroll', tabindex: '0', 'aria-label': 'Calendar of the year' }, yearGrid(Number(year))),
+      ...[...months].map(([month, rows]) => el('section', { class: 'month' },
+        el('h2', { text: niceDate(`${month}-01`, { month: 'long', year: 'numeric' }) }),
+        el('ol', {}, rows.map((v) => {
+          const film = filmById(v.film_id)
+          if (!film) return null
+          const mine = state.entries.get(film.id)
+          const remove = button('icon-btn', '', () => confirmModal('Remove this viewing?', `${film.title}, ${niceDate(v.watched_on)}`, 'Remove', async () => {
+            await api(`/diary/${v.id}`, { method: 'DELETE' })
+            await loadLibrary()
+            draw()
+          }), { 'aria-label': `Remove ${film.title} on ${niceDate(v.watched_on)}` })
+          remove.append(icon('close'))
+          return el('li', {},
+            el('time', { datetime: v.watched_on }, el('strong', { text: v.watched_on.slice(8) }), niceDate(v.watched_on, { weekday: 'short' })),
+            link(`/film/${film.id}`, { class: 'thumb', 'aria-hidden': 'true', tabindex: '-1' }, posterImage(film)),
+            el('div', {}, link(`/film/${film.id}`, { class: 'title', text: film.title }),
+              el('small', { class: 'muted', text: [film.year, venueName(v.venue), v.company && `with ${v.company}`, v.rewatch && 'Rewatch'].filter(Boolean).join(' · ') }),
+              el('span', { class: 'row-tools' }, button('link', 'Edit', () => editViewing(v, film, draw)), button('link', 'Ticket stub', () => ticketStub(v, film).catch(() => toast('The image could not be made'))))),
+            el('span', { class: 'score', text: mine?.stars ? '★'.repeat(mine.stars) : '' }),
+            remove)
+        })))))
+    // On a narrow screen, show the latest weeks rather than January.
+    requestAnimationFrame(() => { const strip = body.querySelector('.year-scroll'); if (strip) strip.scrollLeft = strip.scrollWidth })
   }
   draw()
-  return el('div', { class: 'wrap page narrow' }, pageHead('Diary', 'Every viewing, newest first.'), body)
+  return el('div', { class: 'wrap page narrow' }, pageHead('Diary', 'Every viewing, newest first.',
+    button('btn ghost', 'Export diary CSV', () => {
+      if (!state.diary.length) return toast('There are no viewings to export')
+      download('diary.csv', 'text/csv', toCsv([['Title', 'Year', 'Watched Date', 'Rating', 'Rewatch', 'Where', 'With'], ...state.diary.map((v) => {
+        const f = filmById(v.film_id) || {}
+        return [f.title, f.year, v.watched_on, state.entries.get(v.film_id)?.stars || '', v.rewatch ? 'Yes' : '', venueName(v.venue), v.company]
+      })]))
+    })), body)
 }

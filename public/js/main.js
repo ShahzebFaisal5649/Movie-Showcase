@@ -10,6 +10,8 @@ import { tonight } from './pages/tonight.js'
 import { stats } from './pages/stats.js'
 import { people, profile, notifications, shared } from './pages/social.js'
 import { settings } from './pages/settings.js'
+import { nights, nightPage } from './pages/nights.js'
+import { marathon } from './pages/marathon.js'
 
 // [pattern, page, title, needs an account]
 const ROUTES = [
@@ -22,6 +24,9 @@ const ROUTES = [
   [/^\/lists$/, lists, 'Lists'],
   [/^\/list\/([^/]+)$/, listPage, 'List'],
   [/^\/tonight$/, tonight, 'Tonight'],
+  [/^\/nights$/, nights, 'Film nights'],
+  [/^\/night\/([^/]+)$/, nightPage, 'Film night'],
+  [/^\/marathon$/, marathon, 'Marathon'],
   [/^\/stats$/, stats, 'Statistics', true],
   [/^\/people$/, people, 'People'],
   [/^\/u\/([^/]+)$/, profile, 'Profile'],
@@ -33,7 +38,7 @@ const ROUTES = [
   [/^\/recover$/, recover, 'Reset password'],
 ]
 
-const NAV = [['/discover', 'Discover', 'home'], ['/browse', 'Browse', 'grid'], ['/watchlist', 'Watchlist', 'bookmark'], ['/diary', 'Diary', 'book'], ['/lists', 'Lists', 'list'], ['/tonight', 'Tonight', 'dice'], ['/stats', 'Statistics', 'chart'], ['/people', 'People', 'people']]
+const NAV = [['/discover', 'Discover', 'home'], ['/browse', 'Browse', 'grid'], ['/watchlist', 'Watchlist', 'bookmark'], ['/diary', 'Diary', 'book'], ['/lists', 'Lists', 'list'], ['/tonight', 'Tonight', 'dice'], ['/nights', 'Film nights', 'ticket'], ['/marathon', 'Marathon', 'clock'], ['/stats', 'Statistics', 'chart'], ['/people', 'People', 'people']]
 const TABS = ['/discover', '/browse', '/watchlist', '/tonight']
 
 const app = document.getElementById('app')
@@ -46,7 +51,7 @@ const theme = (() => {
   }
   let saved = null
   try { saved = localStorage.getItem('movie-showcase:theme') } catch { /* default */ }
-  apply(saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'))
+  apply(saved || 'dark') // a cinema is dark unless the visitor chooses the matinee look
   return { toggle: () => apply(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light') }
 })()
 
@@ -142,7 +147,10 @@ function shell(path) {
 
 function footer() {
   return el('footer', { class: 'foot' },
-    el('p', {}, 'Posters from ', el('a', { href: 'https://www.themoviedb.org/', text: 'TMDB' }), '. Collection scores are fixed figures, not live ratings. This product uses the TMDB API but is not endorsed or certified by TMDB.'))
+    el('div', {},
+      el('a', { href: 'https://www.themoviedb.org/', class: 'tmdb' }, el('img', { src: '/assets/tmdb.svg', alt: 'The Movie Database (TMDB)', width: '130', height: '17' })),
+      el('p', {}, 'This product uses the TMDB API but is not endorsed or certified by TMDB. Posters come from TMDB; collection scores are fixed figures, not live ratings.'),
+      el('p', {}, '3D textures, theatre lighting and projector model: ', el('a', { href: 'https://polyhaven.com/license', text: 'Poly Haven, CC0' }), '.')))
 }
 
 // Sections fade up as they come into view.
@@ -163,6 +171,7 @@ async function render() {
   view.replaceChildren(el('div', { class: 'wrap page' }, skeleton(10)))
   document.title = found?.[2] ? `${found[2]} · Cinematic Showcase` : 'Cinematic Showcase'
   window.scrollTo({ top: 0, behavior: 'instant' })
+  document.body.classList.toggle('home', !state.user && path === '/')
   let page
   try {
     if (!found) page = el('div', { class: 'wrap page' }, emptyState('Page not found', 'That address does not lead anywhere.', link('/', { class: 'btn primary', text: 'Go home' })))

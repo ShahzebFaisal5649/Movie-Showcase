@@ -4,6 +4,8 @@ import { createStage } from './stage.js'
 export async function mountShelf(host, decades) {
   const stage = await createStage(host, { fov: 34, shadows: true, height: (w) => Math.round(Math.max(280, Math.min(400, w * 0.45))) })
   const { THREE, scene, camera, still } = stage
+  const kit = await import('./kit.js')
+  kit.environment(stage, 0.8)
   const readout = document.createElement('p')
   readout.className = 'readout'
   host.append(readout)
@@ -12,6 +14,9 @@ export async function mountShelf(host, decades) {
   say(null)
 
   scene.add(new THREE.HemisphereLight(0xfff2dc, 0x17120b, 1.1))
+  const fill = new THREE.DirectionalLight(0xbcd0ff, 1.2)
+  fill.position.set(-6, 4, 3)
+  scene.add(fill)
   const sun = new THREE.DirectionalLight(0xffe4b8, 2.4)
   sun.position.set(5, 9, 6)
   sun.castShadow = true
@@ -21,7 +26,7 @@ export async function mountShelf(host, decades) {
   const world = new THREE.Group()
   scene.add(world)
   const width = decades.length * 1.7
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 0.75 }))
+  const board = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.2, 2.4), kit.wood(() => stage.request(), [Math.max(1, decades.length / 2), 1], { color: 0xb08666 }))
   board.position.y = -0.1
   board.receiveShadow = true
   world.add(board)
@@ -29,18 +34,31 @@ export async function mountShelf(host, decades) {
   const tallest = Math.max(...decades.map(([, c]) => c))
   const can = new THREE.CylinderGeometry(0.66, 0.66, 0.2, 40)
   const lid = new THREE.CylinderGeometry(0.2, 0.2, 0.22, 24)
+  // The pressed rims of a tin film can, and the paper label on its lid.
+  const rimShape = new THREE.TorusGeometry(0.64, 0.028, 10, 64).rotateX(Math.PI / 2)
+  const ridgeShape = new THREE.TorusGeometry(0.46, 0.012, 8, 64).rotateX(Math.PI / 2)
+  const paperShape = new THREE.PlaneGeometry(0.5, 0.17).rotateX(-Math.PI / 2)
   const cans = []
   decades.forEach(([decade, count], i) => {
     const x = (i - (decades.length - 1) / 2) * 1.7
     // Tall libraries are scaled so the highest stack stays in view.
     const shown = Math.max(1, Math.round((count / tallest) * Math.min(tallest, 12)))
     for (let n = 0; n < shown; n++) {
-      const metal = new THREE.MeshStandardMaterial({ color: n === shown - 1 ? 0xe0a32e : 0xa79f91, metalness: 0.75, roughness: 0.34 })
+      const metal = new THREE.MeshStandardMaterial({ color: n === shown - 1 ? 0xf2f2f2 : 0xc9ced4, metalness: 1, roughness: 0.34, envMapIntensity: 1.2 })
       const mesh = new THREE.Mesh(can, metal)
       mesh.castShadow = mesh.receiveShadow = true
       mesh.userData = { i, y: 0.11 + n * 0.23, delay: i * 0.12 + n * 0.07 }
       const cap = new THREE.Mesh(lid, new THREE.MeshStandardMaterial({ color: 0x1f1b15, roughness: 0.5 }))
       mesh.add(cap)
+      for (const y of [-0.085, 0.085]) { const edge = new THREE.Mesh(rimShape, metal); edge.position.y = y; mesh.add(edge) }
+      if (n === shown - 1) {
+        const ridge = new THREE.Mesh(ridgeShape, metal)
+        ridge.position.y = 0.102
+        const paper = new THREE.Mesh(paperShape, new THREE.MeshStandardMaterial({ color: 0xfff0cc, roughness: 0.9 }))
+        paper.position.set(0, 0.113, 0.34)
+        cap.material.color.set(0x7a1020)
+        mesh.add(ridge, paper)
+      }
       mesh.position.set(x + Math.sin(n * 2.3 + i) * 0.045, mesh.userData.y, Math.cos(n * 1.7) * 0.045)
       world.add(mesh)
       cans.push(mesh)
@@ -49,10 +67,10 @@ export async function mountShelf(host, decades) {
     label.width = 256
     label.height = 96
     const g = label.getContext('2d')
-    g.fillStyle = '#efe9dd'
+    g.fillStyle = '#fff4d6'
     g.fillRect(0, 0, 256, 96)
-    g.fillStyle = '#1c1a16'
-    g.font = '600 54px Archivo, sans-serif'
+    g.fillStyle = '#160a0c'
+    g.font = '600 54px Instrument Sans, sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillText(`${decade}s`, 128, 50)
@@ -83,7 +101,7 @@ export async function mountShelf(host, decades) {
   })
 
   let distance = 10
-  stage.onSize = (w, h) => { distance = Math.max(8, ((width + 1.4) * 1.55) / Math.max(0.8, w / h)) }
+  stage.onSize = (w, h) => { distance = Math.max(7, ((width + 1.2) * 1.52) / Math.max(0.8, w / h)) }
   stage.update = (dt, time) => {
     born ??= time
     const age = still.matches ? 99 : time - born
@@ -97,7 +115,7 @@ export async function mountShelf(host, decades) {
     }
     world.rotation.y += (yaw - world.rotation.y) * 0.15
     if (Math.abs(yaw - world.rotation.y) > 0.002) busy = true
-    camera.position.set(0, distance * 0.42, distance)
+    camera.position.set(0, distance * 0.5, distance)
     camera.lookAt(0, 0.8, 0)
     return busy
   }

@@ -64,6 +64,11 @@ export const v = {
     if (!ok || value < '1900-01-01' || Date.parse(value) > Date.now() + 86400000) fail(400, 'Choose a date that is not in the future.')
     return value
   },
+  when(value) {
+    const t = typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) ? Date.parse(value) : NaN
+    if (Number.isNaN(t) || t < Date.parse('2000-01-01') || t > Date.now() + 3 * 366 * 86400000) fail(400, 'Choose a date and time.')
+    return new Date(t).toISOString()
+  },
   oneOf(value, list, label) {
     if (!list.includes(value)) fail(400, `${label} is not valid.`)
     return value

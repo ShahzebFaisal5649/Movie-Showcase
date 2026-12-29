@@ -7,8 +7,9 @@ import library from './routes/library.js'
 import reviews from './routes/reviews.js'
 import lists from './routes/lists.js'
 import social from './routes/social.js'
+import nights from './routes/nights.js'
 
-const routes = [auth, films, library, reviews, lists, social].flat().map(([method, path, handler, opts = {}]) => ({
+const routes = [auth, films, library, reviews, lists, social, nights].flat().map(([method, path, handler, opts = {}]) => ({
   method, handler, public: !!opts.public,
   keys: [...path.matchAll(/:(\w+)/g)].map((m) => m[1]),
   regex: new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`),
@@ -50,7 +51,7 @@ export async function handle({ method, path, query = {}, headers = {}, body = {}
 
     const params = Object.fromEntries(route.keys.map((k, i) => [k, decode(match[i + 1])]))
     const out = await route.handler({
-      db, me, token, ip, params, query, body: body && typeof body === 'object' ? body : {},
+      db, me, token, ip, params, query, headers, body: body && typeof body === 'object' ? body : {},
       setCookie: (value, maxAge) => cookies.push(`${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`),
     })
     return reply(200, out, cookies.length ? { 'Set-Cookie': cookies.at(-1) } : {})

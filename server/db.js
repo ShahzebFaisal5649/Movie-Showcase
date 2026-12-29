@@ -4,7 +4,7 @@ import { FILM_SEED } from './catalog.js'
 
 // The database is shared with other apps, so every table lives in the "movies" schema. Table names are
 // qualified here because a pooled connection cannot rely on a session search_path.
-const TABLE_REF = new RegExp(`\\b(from|join|into|update|references|on|table if not exists)\\s+(${TABLES.join('|')})\\b`, 'gi')
+const TABLE_REF = new RegExp(`\\b(from|join|into|update|references|on|table if not exists|alter table)\\s+(${TABLES.join('|')})\\b`, 'gi')
 export const qualify = (sql) => sql.replace(TABLE_REF, '$1 movies.$2')
 
 const DATE = 1082, NUMERIC = 1700, INT8 = 20, TIMESTAMPTZ = 1184

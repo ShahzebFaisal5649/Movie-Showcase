@@ -1,6 +1,6 @@
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
-export const TABLES = ['users', 'sessions', 'rate_limits', 'films', 'entries', 'diary', 'reviews', 'review_likes', 'review_reports', 'lists', 'list_items', 'follows', 'notifications', 'meta']
+export const TABLES = ['users', 'sessions', 'rate_limits', 'films', 'entries', 'diary', 'reviews', 'review_likes', 'review_reports', 'lists', 'list_items', 'follows', 'notifications', 'meta', 'goals', 'nights', 'night_films', 'night_guests']
 
 const user = 'integer not null references users(id) on delete cascade'
 const film = 'text not null references films(id) on delete cascade'
@@ -44,4 +44,21 @@ export const SCHEMA = [
   `create index if not exists reviews_film on reviews (film_id)`,
   `create index if not exists notes_user on notifications (user_id, seen)`,
   `create table if not exists meta (id integer primary key, version integer not null)`,
+  // Version 2: diary details, yearly goals and film nights.
+  `alter table diary add column if not exists venue text not null default ''`,
+  `alter table diary add column if not exists company text not null default ''`,
+  `create table if not exists goals (user_id ${user}, year integer not null, target integer not null, primary key (user_id, year))`,
+  `create table if not exists nights (
+    id text primary key, user_id ${user}, title text not null, place text not null default '', note text not null default '',
+    starts_at timestamptz not null, picked_film text references films(id) on delete set null,
+    created_at timestamptz not null default now())`,
+  `create table if not exists night_films (
+    night_id text not null references nights(id) on delete cascade, film_id ${film}, position integer not null,
+    primary key (night_id, film_id))`,
+  `create table if not exists night_guests (
+    id serial primary key, night_id text not null references nights(id) on delete cascade, user_id integer references users(id) on delete cascade,
+    name text not null, status text not null default 'yes' check (status in ('yes','maybe','no')), seat text,
+    vote text references films(id) on delete set null, key_hash text not null, created_at timestamptz not null default now())`,
+  `create unique index if not exists night_seat on night_guests (night_id, seat)`,
+  `create index if not exists nights_user on nights (user_id, starts_at)`,
 ]

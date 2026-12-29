@@ -4,25 +4,34 @@ import { createStage } from './stage.js'
 export async function mountDrum(host) {
   const stage = await createStage(host, { fov: 36, height: (w) => Math.round(Math.max(300, Math.min(460, w * 0.55))) })
   const { THREE, scene, camera, still } = stage
-  scene.add(new THREE.AmbientLight(0xffffff, 0.9))
+  const kit = await import('./kit.js')
+  const redraw = () => stage.request()
+  kit.environment(stage, 0.5)
+  // A velvet backdrop and a lacquered turntable, so the cards stand in a room rather than in a void.
+  const backdrop = kit.curtain(70, 16, kit.velvet(redraw, [14, 5], 0x55101a), 40, 0.35)
+  backdrop.position.set(0, 2, -14)
+  scene.add(backdrop)
+  const base = new THREE.Group()
+  scene.add(base)
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.22, 96), kit.wood(redraw, [3, 3], { color: 0x9a6f55, roughness: 0.45 }))
+  disc.position.y = -1.61
+  base.add(disc)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7))
   const spot = new THREE.SpotLight(0xfff0d4, 90, 30, 0.55, 0.5)
   spot.position.set(0, 4, 11)
   scene.add(spot)
   const drum = new THREE.Group()
   scene.add(drum)
-  const rim = new THREE.MeshStandardMaterial({ color: 0xe0a32e, metalness: 0.7, roughness: 0.35 })
-  const rings = [1.72, -1.72].map((y) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 12, 96), rim)
-    ring.rotation.x = Math.PI / 2
-    ring.position.y = y
-    scene.add(ring)
-    return ring
-  })
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.012, 10, 128), kit.brass())
+  trim.rotation.x = Math.PI / 2
+  trim.position.y = -1.52
+  base.add(trim)
 
   let angle = 0
   let spin = null
   let count = 0
   let radius = 3
+  let held = 0
 
   function setFilms(films) {
     for (const node of [...drum.children]) { stage.release(node); drum.remove(node) }
@@ -34,15 +43,16 @@ export async function mountDrum(host) {
       const card = new THREE.Mesh(new THREE.PlaneGeometry(2, 3), material)
       card.position.set(Math.sin(a) * radius, 0, Math.cos(a) * radius)
       card.rotation.y = a
-      // The far side of the drum shows the plain back of each card, never a mirrored poster.
-      const back = new THREE.Mesh(card.geometry.clone(), new THREE.MeshStandardMaterial({ color: 0x2a251d, roughness: 0.8 }))
-      back.rotation.y = Math.PI
+      // Each poster is mounted on a slim lacquered board, so the far side shows a plain back.
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.07, 3.07, 0.07), new THREE.MeshStandardMaterial({ color: 0x1c0d0f, roughness: 0.35, metalness: 0.3 }))
+      back.position.z = -0.04
       card.add(back)
       drum.add(card)
       stage.poster(film.poster, material)
     })
-    for (const ring of rings) ring.scale.setScalar(radius)
+    base.scale.set(radius, 1, radius)
     angle = 0
+    held = 0
     spin = null
     stage.request()
   }
@@ -55,6 +65,8 @@ export async function mountDrum(host) {
       angle = spin.from + (spin.to - spin.from) * (1 - (1 - t) ** 4)
       busy = t < 1
       if (!busy) { const done = spin.done; spin = null; done() }
+    } else if (!still.matches && count && time < held) {
+      busy = true
     } else if (!still.matches && count) {
       angle += dt * 0.12
       busy = true
@@ -73,9 +85,8 @@ export async function mountDrum(host) {
       const turn = Math.PI * 2
       const goal = -(index / count) * turn
       const to = goal + Math.ceil((angle - goal) / turn + 3) * turn
-      spin = { from: angle, to, seconds: 3, done }
-      // Holds the settled angle instead of resuming the idle turn.
-      spin.done = () => { count = -Math.abs(count); setTimeout(() => { count = Math.abs(count) }, 6000); done() }
+      // Once settled, the pick stays facing front for a while before the idle turn resumes.
+      spin = { from: angle, to, seconds: 3, done: () => { held = performance.now() / 1000 + 12; done() } }
       stage.request()
     }),
     dispose: stage.dispose,

@@ -1,14 +1,17 @@
 import { el, link, button, state, api, keep, filmById, entryFor, card, posterImage, facts, scoreLine, tags, saveButton, stars, saveEntry, logViewing, needAccount, openModal, closeModal, confirmModal, form, field, today, niceDate, emptyState, toast, onLeave, onLibrary, icon, go } from '../core.js'
 import { recommend, trailerUrl, formatRuntime } from '../logic.js'
 import { newList } from './lists.js'
+import { venueFields } from './library.js'
+import { readPlan, savePlan } from './marathon.js'
 
 export function logModal(film, after) {
   if (needAccount()) return
   openModal(`Log ${film.title}`, form('Add to diary', [
     field('Watched on', el('input', { name: 'watched_on', type: 'date', required: true, max: today(), value: today() })),
     field('Rating', el('select', { name: 'stars', value: '' }, el('option', { value: '', text: entryFor(film.id)?.stars ? 'Keep my rating' : 'No rating' }), [5, 4, 3, 2, 1].map((n) => el('option', { value: n, text: `${n} of 5` })))),
+    venueFields(),
   ], async (data) => {
-    await logViewing(film, { watched_on: data.watched_on, ...(data.stars && { stars: Number(data.stars) }) })
+    await logViewing(film, { watched_on: data.watched_on, venue: data.venue, company: data.company, ...(data.stars && { stars: Number(data.stars) }) })
     closeModal()
     toast('Added to your diary')
     after?.()
@@ -122,6 +125,13 @@ export async function filmPage(id) {
           el('a', { class: 'btn primary', href: extra?.trailer || trailerUrl(film), target: '_blank', rel: 'noopener', text: extra?.trailer ? 'Play trailer' : 'Find trailer' }),
           button('btn ghost', 'Share', async () => {
             try { await navigator.clipboard.writeText(location.href); toast('Link copied') } catch { window.prompt('Copy this link', location.href) }
+          }),
+          link(`/nights?film=${encodeURIComponent(film.id)}`, { class: 'btn ghost', text: 'Plan a film night' }),
+          button('btn ghost', 'Add to marathon', () => {
+            const plan = readPlan()
+            if (!plan.films.includes(film.id)) plan.films = [...plan.films, film.id].slice(-8)
+            savePlan(plan)
+            go('/marathon')
           })),
         actions)),
     reviews)

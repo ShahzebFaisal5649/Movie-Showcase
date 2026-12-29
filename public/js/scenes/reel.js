@@ -1,5 +1,5 @@
 // The collection as a strip of 35mm film, in release order.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js'
+import * as THREE from 'three'
 import { requireWebGL } from './stage.js'
 
 const W = 2.3 // one frame of film
@@ -13,7 +13,7 @@ function baseTexture(year) {
   c.width = 230
   c.height = 400
   const g = c.getContext('2d')
-  g.fillStyle = '#26231f'
+  g.fillStyle = '#1d1112'
   g.fillRect(0, 0, 230, 400)
   g.globalCompositeOperation = 'destination-out'
   for (let x = 14; x < 230; x += 46) {
@@ -23,8 +23,8 @@ function baseTexture(year) {
     g.fill()
   }
   g.globalCompositeOperation = 'source-over'
-  g.fillStyle = '#e0a32e'
-  g.font = '600 13px Archivo, sans-serif'
+  g.fillStyle = '#fff4d6'
+  g.font = '600 13px Instrument Sans, sans-serif'
   g.textAlign = 'center'
   g.fillText(String(year), 115, 359)
   const t = new THREE.CanvasTexture(c)
@@ -126,7 +126,7 @@ export async function mountReel(host, { films, onOpen }) {
       strip.add(base)
       if (film.poster) {
         // A separate URL: the copy cached by <img> carries no CORS headers and WebGL needs them.
-        loader.load(`${film.poster}?texture`, (texture) => {
+        loader.load(`${film.poster.replace('/w500/', '/w342/')}?texture`, (texture) => {
           texture.colorSpace = THREE.SRGBColorSpace
           material.map = texture
           material.color.set(0xffffff)

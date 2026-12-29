@@ -1,4 +1,5 @@
 import { el, link, button, state, api, keep, card, posterImage, emptyState, pageHead, niceDate, needAccount, toast, go, saveEntry, loadSession } from '../core.js'
+import { tasteMatch } from '../logic.js'
 import { listCard } from './lists.js'
 
 const initials = (name) => el('span', { class: 'avatar', 'aria-hidden': 'true', text: name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() })
@@ -53,18 +54,26 @@ export async function profile(handle) {
   const { user } = data
   const films = data.films.map((f) => ({ ...keep(f), theirStars: f.stars, favourite: f.favourite, status: f.status }))
   const watched = films.filter((f) => f.status === 'watched')
-  const shared = state.user && !user.mine ? films.filter((f) => state.entries.has(f.id)).length : 0
+  const match = state.user && !user.mine ? tasteMatch(films, state.entries) : null
+  const first = user.name.split(' ')[0]
+  const taste = match && films.length ? el('section', { class: 'taste' },
+    el('div', { class: 'taste-score' }, el('strong', { text: match.score == null ? '?' : `${match.score}%` }), el('span', { class: 'muted', text: 'taste match' })),
+    el('div', {}, el('h2', { text: `You and ${first}` }),
+      el('p', { class: 'muted', text: match.score == null ? `${match.shared} film${match.shared === 1 ? '' : 's'} in common. A score appears once you have both rated three of the same films.` : `${match.shared} films in common, ${match.rated} rated by both of you.` }),
+      match.apart.length ? el('ul', { class: 'apart' }, match.apart.map((a) => el('li', {}, link(`/film/${a.film.id}`, { text: a.film.title }), el('span', { class: 'muted', text: ` ${first} ${a.theirs}/5, you ${a.yours}/5` })))) : null)) : null
   const section = (title, list) => list.length ? el('section', {}, el('h2', { text: title }),
     el('div', { class: 'grid' }, list.slice(0, 24).map((f) => card(f, { reason: f.theirStars ? `${user.mine ? 'You' : user.name.split(' ')[0]}: ${'★'.repeat(f.theirStars)}` : null })))) : null
   return el('div', { class: 'wrap page' },
     el('header', { class: 'profile' }, initials(user.name),
       el('div', {}, el('h1', { text: user.name }), el('p', { class: 'muted', text: `@${user.handle} · member since ${niceDate(user.created_at, { month: 'long', year: 'numeric' })}` }),
         user.bio ? el('p', { text: user.bio }) : null,
-        el('p', { class: 'meta' }, el('span', { text: `${watched.length} watched` }), el('span', { text: `${data.followers} follower${data.followers === 1 ? '' : 's'}` }), el('span', { text: `${data.following} following` }),
-          shared ? el('span', { class: 'score', text: `${shared} in common with you` }) : null)),
+        el('p', { class: 'meta' }, el('span', { text: `${watched.length} watched` }), el('span', { text: `${data.followers} follower${data.followers === 1 ? '' : 's'}` }), el('span', { text: `${data.following} following` })),
+      ),
       el('div', { class: 'actions' }, user.mine ? link('/settings', { class: 'btn ghost', text: 'Edit profile' }) : followButton(user.handle, data.followed),
         button('btn ghost', 'Copy profile link', async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copied') } catch { window.prompt('Copy this link', location.href) } }))),
     user.mine && !user.is_public ? el('p', { class: 'notice', text: 'Your profile is private. Only you can see this page.' }) : null,
+    taste,
+    match ? section(`${first} rated highly, new to you`, match.toSee) : null,
     section('Favourites', films.filter((f) => f.favourite)),
     section('Recently watched', watched),
     section('Wants to watch', films.filter((f) => f.status === 'want')),
