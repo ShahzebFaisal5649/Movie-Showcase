@@ -15,6 +15,7 @@ Guide: [docs/Movie-Showcase-Documentation.pdf](docs/Movie-Showcase-Documentation
 - **Diary.** Dated viewings with where and who with, rewatches, a year calendar, editing, search and filters by place and rating, ticket stub images and CSV export.
 - **Goals and figures.** A yearly goal with your pace, viewing statistics and a downloadable "my year" poster.
 - **Import and export.** JSON, CSV and the CSV files of a Letterboxd export (ratings in half stars are rounded to whole stars).
+- **Moderation.** A review reported by three members is hidden; the administrator keeps or removes reported reviews.
 - **People.** Reviews with spoiler cover, lists, following, an activity feed, notifications and a taste match on each profile.
 - Command palette (Ctrl+K), evening and matinee themes, fallbacks without WebGL and for reduced motion, and a printed title card wherever a poster is slow or missing.
 
@@ -31,6 +32,7 @@ Guide: [docs/Movie-Showcase-Documentation.pdf](docs/Movie-Showcase-Documentation
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Postgres. Every table is created in the `movies` schema on first request; newer tables and columns are added the same way. |
+| `ADMIN_SETUP_CODE` | no | A long random code (8 characters or more). The first signed-in member to enter it in Settings becomes the administrator. It stops working once there is one. |
 | `TMDB_API_KEY` | no | Adds live TMDB search and details. Kept on the server. |
 
 Without `DATABASE_URL` in production the API answers 503 with a clear message.

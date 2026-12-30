@@ -309,3 +309,41 @@ test('sorting, filtering, recommendations, statistics and CSV', () => {
   assert.equal(toCsv([['=HYPERLINK(1)', 'a"b']]), `"'=HYPERLINK(1)","a""b"`)
   assert.equal(formatRuntime(125), '2h 05m')
 })
+
+test('only the administrator acts on reported reviews', async () => {
+  const boss = client('m1'), author = client('m2'), reader = client('m3'), film = FILM_SEED[0].id
+  await signup(boss, 'boss'); await signup(author, 'author'); await signup(reader, 'reader')
+  delete process.env.ADMIN_SETUP_CODE
+  assert.equal((await boss('GET', '/admin/status')).data.claimable, false)
+  assert.equal((await boss('POST', '/admin/claim', { code: '' })).status, 403)
+  process.env.ADMIN_SETUP_CODE = 'test-setup-code'
+  assert.equal((await boss('POST', '/admin/claim', { code: 'wrong-code-here' })).status, 403)
+  assert.equal((await boss('POST', '/admin/claim', { code: 'test-setup-code' })).status, 200)
+  assert.equal((await boss('GET', '/me')).data.user.is_admin, true)
+  assert.equal((await reader('POST', '/admin/claim', { code: 'test-setup-code' })).status, 409)
+
+  await author('PUT', `/films/${film}/review`, { body: 'A review to report' })
+  const { id } = (await reader('GET', `/films/${film}/reviews`)).data.reviews.find((r) => r.handle === 'author')
+  await reader('POST', `/reviews/${id}/report`)
+  for (const call of [['GET', '/admin/reports'], ['POST', `/admin/reports/${id}/keep`], ['DELETE', `/admin/reports/${id}`]]) {
+    assert.equal((await reader(...call)).status, 403)
+  }
+  const listed = (await boss('GET', '/admin/reports')).data.reviews.find((r) => r.id === id)
+  assert.equal(listed.reports, 1)
+  assert.equal(listed.email, undefined)
+  assert.equal((await boss('POST', `/admin/reports/${id}/keep`)).status, 200)
+  assert.ok((await reader('GET', `/films/${film}/reviews`)).data.reviews.some((r) => r.id === id))
+  assert.equal((await boss('DELETE', `/admin/reports/${id}`)).status, 404)
+  await reader('POST', `/reviews/${id}/report`)
+  assert.equal((await boss('DELETE', `/admin/reports/${id}`)).status, 200)
+  assert.equal((await db.query('select count(*)::int as n from reviews where id=$1', [id]))[0].n, 0)
+  delete process.env.ADMIN_SETUP_CODE
+})
+
+test('version 3 adds the administrator column to an existing database', async () => {
+  await db.query('alter table users drop column is_admin')
+  await db.query('update meta set version=20000 + $1', [FILM_SEED.length])
+  await migrate(db)
+  assert.equal((await db.query('select count(*)::int as n from users where is_admin'))[0].n, 0)
+  assert.equal((await db.query('select count(*)::int as n from films where source=$1', ['catalog']))[0].n, FILM_SEED.length)
+})

@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export const TABLES = ['users', 'sessions', 'rate_limits', 'films', 'entries', 'diary', 'reviews', 'review_likes', 'review_reports', 'lists', 'list_items', 'follows', 'notifications', 'meta', 'goals', 'nights', 'night_films', 'night_guests']
 
@@ -61,4 +61,6 @@ export const SCHEMA = [
     vote text references films(id) on delete set null, key_hash text not null, created_at timestamptz not null default now())`,
   `create unique index if not exists night_seat on night_guests (night_id, seat)`,
   `create index if not exists nights_user on nights (user_id, starts_at)`,
+  // Version 3: an administrator who acts on reported reviews.
+  `alter table users add column if not exists is_admin boolean not null default false`,
 ]

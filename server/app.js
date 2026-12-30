@@ -8,8 +8,9 @@ import reviews from './routes/reviews.js'
 import lists from './routes/lists.js'
 import social from './routes/social.js'
 import nights from './routes/nights.js'
+import admin from './routes/admin.js'
 
-const routes = [auth, films, library, reviews, lists, social, nights].flat().map(([method, path, handler, opts = {}]) => ({
+const routes = [auth, films, library, reviews, lists, social, nights, admin].flat().map(([method, path, handler, opts = {}]) => ({
   method, handler, public: !!opts.public,
   keys: [...path.matchAll(/:(\w+)/g)].map((m) => m[1]),
   regex: new RegExp(`^${path.replace(/:\w+/g, '([^/]+)')}$`),
@@ -44,7 +45,7 @@ export async function handle({ method, path, query = {}, headers = {}, body = {}
     let me = null
     if (token) {
       [me = null] = await db.query(
-        `select u.id, u.email, u.handle, u.name, u.bio, u.is_public, u.created_at
+        `select u.id, u.email, u.handle, u.name, u.bio, u.is_public, u.is_admin, u.created_at
          from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at > now()`, [sha(token)])
     }
     if (!route.public && !me) return reply(401, { error: 'Sign in to continue.' })

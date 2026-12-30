@@ -12,6 +12,7 @@ import { people, profile, notifications, shared } from './pages/social.js'
 import { settings } from './pages/settings.js'
 import { nights, nightPage } from './pages/nights.js'
 import { marathon } from './pages/marathon.js'
+import { reports } from './pages/reports.js'
 
 // [pattern, page, title, needs an account]
 const ROUTES = [
@@ -32,6 +33,7 @@ const ROUTES = [
   [/^\/u\/([^/]+)$/, profile, 'Profile'],
   [/^\/notifications$/, notifications, 'Notifications', true],
   [/^\/settings$/, settings, 'Settings', true],
+  [/^\/reports$/, reports, 'Reported reviews', true],
   [/^\/shared$/, shared, 'Shared watchlist'],
   [/^\/signin$/, signin, 'Sign in'],
   [/^\/signup$/, signup, 'Create account'],

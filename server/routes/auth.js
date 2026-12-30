@@ -10,7 +10,7 @@ async function startSession(q, ctx, userId) {
   ctx.setCookie(token, SESSION_DAYS * 86400)
 }
 
-const profile = async (q, id) => (await q('select id, email, handle, name, bio, is_public, created_at from users where id=$1', [id]))[0]
+const profile = async (q, id) => (await q('select id, email, handle, name, bio, is_public, is_admin, created_at from users where id=$1', [id]))[0]
 
 // No email service exists, so a one-time recovery code replaces the reset email.
 const newRecovery = () => newToken(12)
