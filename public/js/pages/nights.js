@@ -1,5 +1,5 @@
 // Film nights: the host sets a date and a shortlist; guests answer from the link, vote and choose a seat.
-import { el, link, button, state, api, keep, filmById, posterImage, emptyState, pageHead, openModal, closeModal, confirmModal, form, field, go, needAccount, toast, niceDate, niceTime, download, copyLink, onLeave } from '../core.js'
+import { el, link, button, state, api, keep, filmById, posterImage, emptyState, pageHead, openModal, closeModal, confirmModal, form, field, go, needAccount, toast, niceDate, niceTime, download, copyLink, onLeave, fan, loadPoster } from '../core.js'
 import { icsFile, formatRuntime } from '../logic.js'
 import { filmPicker } from './picker.js'
 import { ROW_NAMES } from '../scenes/hall.js'
@@ -11,6 +11,51 @@ const localValue = (date) => new Date(date.getTime() - date.getTimezoneOffset() 
 const store = (id) => `movie-showcase:night:${id}`
 const readKey = (id) => { try { return localStorage.getItem(store(id)) || '' } catch { return '' } }
 const writeKey = (id, key) => { try { localStorage.setItem(store(id), key) } catch { /* not remembered */ } }
+
+/** A seat pass a guest can keep on their phone, drawn in the browser and saved as a PNG. */
+async function seatPass(night, film, guest) {
+  await document.fonts?.ready
+  const c = document.createElement('canvas')
+  c.width = 1080
+  c.height = 1500
+  const g = c.getContext('2d')
+  g.fillStyle = '#160a0c'
+  g.fillRect(0, 0, 1080, 1500)
+  g.fillStyle = '#fff4d6'
+  g.fillRect(60, 60, 960, 1380)
+  g.fillStyle = '#7a1020'
+  g.fillRect(60, 60, 960, 150)
+  g.textAlign = 'center'
+  g.fillStyle = '#fff4d6'
+  g.font = '400 70px "Bebas Neue", Impact, sans-serif'
+  g.fillText('CINEMATIC SHOWCASE  ·  SEAT PASS', 540, 160)
+  const fit = (text, y, size, weight = 700) => {
+    do { g.font = `${weight} ${size}px "Bodoni Moda", Georgia, serif`; size -= 3 } while (g.measureText(text).width > 860 && size > 28)
+    g.fillText(text, 540, y, 860)
+  }
+  g.fillStyle = '#160a0c'
+  fit(night.title, 310, 76)
+  fit([when(night.starts_at), night.place].filter(Boolean).join('  ·  '), 370, 34, 500)
+  const poster = film && await loadPoster(film.poster)
+  if (poster) g.drawImage(poster, 315, 420, 450, 675)
+  else if (film) fit(film.title, 760, 60)
+  if (film && poster) fit(film.title, 1165, 46, 600)
+  // Perforation and notches above the part kept at the door.
+  g.fillStyle = '#7a1020'
+  for (let x = 90; x < 990; x += 30) g.fillRect(x, 1210, 16, 5)
+  g.fillStyle = '#160a0c'
+  for (const x of [60, 1020]) { g.beginPath(); g.arc(x, 1212, 30, 0, Math.PI * 2); g.fill() }
+  g.fillStyle = '#7a1020'
+  g.font = '400 36px "Bebas Neue", Impact, sans-serif'
+  g.fillText('SEAT', 300, 1280)
+  g.fillText('GUEST', 720, 1280)
+  g.fillStyle = '#160a0c'
+  g.font = '400 110px "Bebas Neue", Impact, sans-serif'
+  g.fillText(guest.seat || 'ANY', 300, 1390)
+  g.font = '600 52px "Instrument Sans", system-ui, sans-serif'
+  g.fillText(guest.name, 720, 1375, 480)
+  c.toBlob((blob) => download('seat-pass.png', 'image/png', blob))
+}
 
 export function nightForm(night, films, after) {
   if (needAccount()) return
@@ -43,7 +88,7 @@ const ticket = (n) => link(`/night/${n.id}`, { class: `stub${Date.parse(n.starts
   el('span', { class: 'stub-date' }, el('strong', { text: niceDate(n.starts_at, { day: 'numeric' }) }), el('small', { text: niceDate(n.starts_at, { month: 'short' }) })),
   el('span', { class: 'grow' }, el('strong', { text: n.title }),
     el('small', { class: 'muted', text: [niceTime(n.starts_at), n.place, n.mine ? 'You are hosting' : `Hosted by ${n.host}`, `${n.going} going`].filter(Boolean).join(' · ') })),
-  el('span', { class: 'fan', 'aria-hidden': 'true' }, n.posters.filter(Boolean).map((p) => el('img', { src: p, alt: '', loading: 'lazy' }))))
+  fan(n.posters, { 'aria-hidden': 'true' }))
 
 export async function nights() {
   const wanted = new URLSearchParams(location.search).get('film')
@@ -92,7 +137,7 @@ export async function nightPage(id) {
         const who = by.get(code)
         return button(`${who ? 'taken' : ''}${seat === code ? ' on' : ''}${c === COLS / 2 ? ' aisle' : ''}`, who ? who.slice(0, 1).toUpperCase() : String(c + 1), () => pick(code),
           { 'aria-label': who ? `Seat ${code}, taken by ${who}` : `Seat ${code}`, 'aria-pressed': String(seat === code), title: who || code })
-      }))), el('p', { class: 'muted seat-note', 'aria-live': 'polite', text: seat ? `Your seat is ${seat}. Send your answer to keep it.` : 'Choose a seat on the plan or in the picture.' }))
+      }))), el('p', { class: 'muted seat-note', 'aria-live': 'polite', text: seat ? (seat === me()?.seat ? `Your seat is ${seat}.` : `Your seat is ${seat}. Send your answer to keep it.`) : 'Choose a seat on the plan or in the picture.' }))
   }
 
   const reload = async (next) => {
@@ -172,7 +217,8 @@ export async function nightPage(id) {
         if (result.key) writeKey(n.id, result.key)
         await reload(result)
         toast('Answer saved')
-      })))
+      }),
+      mine?.status === 'yes' ? button('btn ghost wide pass', 'Save my seat pass', () => seatPass(n, picked || data.films[0], mine).catch(() => toast('The image could not be made'))) : null))
     drawSeats()
   }
 

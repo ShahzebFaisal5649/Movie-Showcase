@@ -1,6 +1,7 @@
 // The collection as a strip of 35mm film, in release order.
 import * as THREE from 'three'
 import { requireWebGL } from './stage.js'
+import { titleCard } from './titlecard.js'
 
 const W = 2.3 // one frame of film
 const H = 4
@@ -118,7 +119,7 @@ export async function mountReel(host, { films, onOpen }) {
     list = next.filter((m) => m.year).sort((a, b) => a.year - b.year)
     list.forEach((film, i) => {
       const base = new THREE.Mesh(frameGeometry, new THREE.MeshStandardMaterial({ map: baseTexture(film.year), transparent: true, roughness: 0.45, metalness: 0.2 }))
-      const material = new THREE.MeshStandardMaterial({ color: 0x3a352e, roughness: 0.8 })
+      const material = new THREE.MeshStandardMaterial({ map: titleCard(THREE, film), roughness: 0.8 })
       const poster = new THREE.Mesh(posterGeometry, material)
       poster.position.z = 0.02
       base.add(poster)
@@ -128,8 +129,8 @@ export async function mountReel(host, { films, onOpen }) {
         // A separate URL: the copy cached by <img> carries no CORS headers and WebGL needs them.
         loader.load(`${film.poster.replace('/w500/', '/w342/')}?texture`, (texture) => {
           texture.colorSpace = THREE.SRGBColorSpace
+          material.map.dispose()
           material.map = texture
-          material.color.set(0xffffff)
           material.needsUpdate = true
           request()
         })

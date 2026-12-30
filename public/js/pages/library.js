@@ -204,7 +204,23 @@ function yearGrid(year) {
 export function diary() {
   const body = el('div', {})
   let year = null
+  const find = { text: '', venue: '', stars: 0 }
+  const matches = (v) => {
+    const film = filmById(v.film_id)
+    if (!film) return false
+    if (find.venue && v.venue !== find.venue) return false
+    if (find.stars && (state.entries.get(film.id)?.stars || 0) < find.stars) return false
+    return `${film.title} ${film.director || ''} ${v.company || ''}`.toLowerCase().includes(find.text)
+  }
+  const found = el('p', { class: 'muted found', 'aria-live': 'polite' })
+  const choose = (label, options, pick) => el('select', { 'aria-label': label, onchange: (e) => pick(e.target.value) }, options.map(([value, text]) => el('option', { value, text })))
+  const filters = el('div', { class: 'controls', role: 'search', 'aria-label': 'Filter the diary' },
+    el('input', { type: 'search', placeholder: 'Film, director or who you were with', 'aria-label': 'Search your diary', oninput: (e) => { find.text = e.target.value.trim().toLowerCase(); draw() } }),
+    choose('Where', [['', 'Anywhere'], ...VENUES.slice(1)], (v) => { find.venue = v; draw() }),
+    choose('Rating', [['0', 'Any rating'], ['3', '3 stars and up'], ['4', '4 stars and up'], ['5', '5 stars only']], (v) => { find.stars = Number(v); draw() }))
   const draw = () => {
+    filters.hidden = !state.diary.length
+    found.textContent = ''
     if (!state.diary.length) {
       body.replaceChildren(emptyState('No viewings logged', 'Open a film and choose “Log a viewing”, or import your diary from the watchlist page.', link('/browse', { class: 'btn primary', text: 'Find a film' }), link('/watchlist', { class: 'btn ghost', text: 'Import a diary' })))
       return
@@ -212,7 +228,10 @@ export function diary() {
     const years = [...new Set(state.diary.map((v) => v.watched_on.slice(0, 4)))]
     year = years.includes(year) ? year : years[0]
     const months = new Map()
-    for (const v of state.diary.filter((v) => v.watched_on.startsWith(year))) {
+    const inYear = state.diary.filter((v) => v.watched_on.startsWith(year))
+    const shown = inYear.filter(matches)
+    if (find.text || find.venue || find.stars) found.textContent = shown.length ? `${shown.length} of ${inYear.length} viewings in ${year}` : `Nothing in ${year} matches. Try a wider search.`
+    for (const v of shown) {
       const key = v.watched_on.slice(0, 7)
       months.set(key, [...(months.get(key) || []), v])
     }
@@ -251,5 +270,5 @@ export function diary() {
         const f = filmById(v.film_id) || {}
         return [f.title, f.year, v.watched_on, state.entries.get(v.film_id)?.stars || '', v.rewatch ? 'Yes' : '', venueName(v.venue), v.company]
       })]))
-    })), body)
+    })), filters, found, body)
 }

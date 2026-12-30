@@ -47,6 +47,18 @@ export async function mountHall(host, { rows = 5, cols = 10, films = [], title =
   const drape = kit.velvet(redraw, [3, 3], 0x3d0911)
   const panel = kit.wood(redraw, [8, 1], { color: 0x8f5540, roughness: 0.6 })
   const metal = kit.brass()
+  const shade = new THREE.MeshBasicMaterial({ color: 0xf2c583, side: THREE.DoubleSide, toneMapped: false })
+  const glow = document.createElement('canvas')
+  glow.width = glow.height = 128
+  const ink = glow.getContext('2d')
+  ink.shadowColor = '#ffb46a'
+  ink.shadowBlur = 34
+  ink.shadowOffsetX = 200
+  ink.beginPath()
+  ink.ellipse(64 - 200, 64, 14, 34, 0, 0, Math.PI * 2)
+  ink.fill()
+  const poolShape = new THREE.PlaneGeometry(0.9, 1.1)
+  const poolLight = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glow), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
   for (const side of [-1, 1]) {
     const length = back - front + 3
     const cloth = kit.curtain(length, 4.6, drape, 22, 0.05)
@@ -57,8 +69,13 @@ export async function mountHall(host, { rows = 5, cols = 10, films = [], title =
     add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, length), metal), side * (wall - 0.11), 1.22 + rows * RISE, (front + back) / 2)
     for (let z = 0.2; z < back - 1; z += 2.4) {
       const y = 2.25 + Math.max(0, z / DEPTH) * RISE
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.24, 20, 1, true), metal), side * (wall - 0.22), y, z)
-      add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), lamp), side * (wall - 0.22), y + 0.11, z)
+      // A shaded wall light: brass plate and arm, a lit linen shade and the pool of light it throws on the wall.
+      const plate = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 24), metal), side * (wall - 0.15), y - 0.05, z)
+      plate.rotation.z = Math.PI / 2
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.018), metal), side * (wall - 0.22), y - 0.05, z)
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.095, 0.15, 24, 1, true), shade), side * (wall - 0.29), y + 0.04, z)
+      const pool = add(new THREE.Mesh(poolShape, poolLight), side * (wall - 0.135), y + 0.06, z)
+      pool.rotation.y = -side * Math.PI / 2
     }
     // One soft light a side stands for the row of lamps: each extra light makes the shaders slower to build.
     add(new THREE.PointLight(0xffb46a, 5.5, 7, 1.6), side * (wall - 0.45), 2.6 + rows * RISE * 0.5, rows * 0.5)

@@ -1,4 +1,6 @@
 // Renderer set-up shared by the 3D scenes: sizing, pausing off screen, reduced motion and disposal.
+import { titleCard } from './titlecard.js'
+
 export const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js'
 
 // Checked before three.js is fetched, so a browser without WebGL goes straight to the plain version.
@@ -57,14 +59,19 @@ export async function createStage(host, { fov = 35, height, shadows = false, rat
 
   const textures = new THREE.TextureLoader()
   // A separate URL: the copy cached by <img> carries no CORS headers and WebGL needs them.
-  stage.poster = (url, material) => url && textures.load(`${url.replace('/w500/', '/w342/')}?texture`, (texture) => {
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.anisotropy = 4
-    material.map = texture
+  stage.poster = (film, material) => {
+    material.map = titleCard(THREE, film)
     material.color.set(0xffffff)
-    material.needsUpdate = true
-    request()
-  })
+    if (!film.poster) return
+    textures.load(`${film.poster.replace('/w500/', '/w342/')}?texture`, (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.anisotropy = 4
+      material.map.dispose()
+      material.map = texture
+      material.needsUpdate = true
+      request()
+    })
+  }
 
   stage.release = (object) => object.traverse((o) => {
     o.geometry?.dispose()

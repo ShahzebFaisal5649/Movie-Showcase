@@ -95,6 +95,7 @@ export function stats() {
       else dispose()
     }).catch(() => {
       shelf.previousElementSibling.textContent = 'Films watched in each decade.'
+      shelf.className = ''
       shelf.replaceChildren(bars(s.decades.map(([d, n]) => [`${d}s`, n])))
     })
   }

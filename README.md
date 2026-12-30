@@ -10,13 +10,13 @@ Guide: [docs/Movie-Showcase-Documentation.pdf](docs/Movie-Showcase-Documentation
 ## What it does
 
 - **Films.** 54 films ready to browse, with search, genre, decade and running time filters. Members can add films that are missing.
-- **Film nights.** A date, a shortlist and one invite link. Guests vote, answer and take a seat in a 3D auditorium without an account. The host picks the film, and anyone can add the evening to a calendar.
+- **Film nights.** A date, a shortlist and one invite link. Guests vote, answer and take a seat in a 3D auditorium without an account, then save a seat pass image. The host picks the film, and anyone can add the evening to a calendar.
 - **Marathon planner.** A running order with clock times, intro and breaks; calendar file, print, share link, save as a list. Works signed out.
-- **Diary.** Dated viewings with where and who with, rewatches, a year calendar, editing, ticket stub images and CSV export.
+- **Diary.** Dated viewings with where and who with, rewatches, a year calendar, editing, search and filters by place and rating, ticket stub images and CSV export.
 - **Goals and figures.** A yearly goal with your pace, viewing statistics and a downloadable "my year" poster.
 - **Import and export.** JSON, CSV and the CSV files of a Letterboxd export (ratings in half stars are rounded to whole stars).
 - **People.** Reviews with spoiler cover, lists, following, an activity feed, notifications and a taste match on each profile.
-- Command palette (Ctrl+K), evening and matinee themes, fallbacks without WebGL and for reduced motion.
+- Command palette (Ctrl+K), evening and matinee themes, fallbacks without WebGL and for reduced motion, and a printed title card wherever a poster is slow or missing.
 
 ## Run it
 

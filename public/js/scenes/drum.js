@@ -2,8 +2,9 @@
 import { createStage } from './stage.js'
 
 export async function mountDrum(host) {
-  const stage = await createStage(host, { fov: 36, height: (w) => Math.round(Math.max(300, Math.min(460, w * 0.55))) })
-  const { THREE, scene, camera, still } = stage
+  const stage = await createStage(host, { fov: 36, })
+  const { THREE, scene, camera, renderer, still } = stage
+  stage.hold = true
   const kit = await import('./kit.js')
   const redraw = () => stage.request()
   kit.environment(stage, 0.5)
@@ -16,7 +17,17 @@ export async function mountDrum(host) {
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.22, 96), kit.wood(redraw, [3, 3], { color: 0x9a6f55, roughness: 0.45 }))
   disc.position.y = -1.61
   base.add(disc)
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7))
+  // The turntable stands on a carpeted stage floor with its own contact shadow.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(70, 30), kit.carpet(redraw, [28, 12], { color: 0xd0606a }))
+  floor.rotation.x = -Math.PI / 2
+  floor.position.set(0, -1.73, 1)
+  scene.add(floor)
+  const shade = kit.contactShadow(3.5, 3.5, 0.75)
+  shade.position.y = -1.725
+  base.add(shade)
+  const wash = new THREE.PointLight(0xffd9b0, 30, 14, 1.8)
+  wash.position.set(0, 2.5, 3.5)
+  scene.add(wash, new THREE.AmbientLight(0xffffff, 0.7))
   const spot = new THREE.SpotLight(0xfff0d4, 90, 30, 0.55, 0.5)
   spot.position.set(0, 4, 11)
   scene.add(spot)
@@ -42,13 +53,13 @@ export async function mountDrum(host) {
       const material = new THREE.MeshStandardMaterial({ color: 0x3a352e, roughness: 0.7 })
       const card = new THREE.Mesh(new THREE.PlaneGeometry(2, 3), material)
       card.position.set(Math.sin(a) * radius, 0, Math.cos(a) * radius)
-      card.rotation.y = a
+      card.userData.angle = a
       // Each poster is mounted on a slim lacquered board, so the far side shows a plain back.
       const back = new THREE.Mesh(new THREE.BoxGeometry(2.07, 3.07, 0.07), new THREE.MeshStandardMaterial({ color: 0x1c0d0f, roughness: 0.35, metalness: 0.3 }))
       back.position.z = -0.04
       card.add(back)
       drum.add(card)
-      stage.poster(film.poster, material)
+      stage.poster(film, material)
     })
     base.scale.set(radius, 1, radius)
     angle = 0
@@ -72,11 +83,23 @@ export async function mountDrum(host) {
       busy = true
     }
     drum.rotation.y = angle
-    camera.position.set(0, 0.7, radius + 7.4)
-    camera.lookAt(0, 0, radius * 0.4)
+    // The boards ride the turntable but stay angled towards the room, so none is ever seen edge on.
+    for (const card of drum.children) {
+      const facing = card.userData.angle + angle
+      card.rotation.y = -angle + Math.sin(facing) * 0.5
+    }
+    camera.position.set(0, 1.5, radius + 7.6)
+    camera.lookAt(0, -0.25, radius * 0.4)
     return busy
   }
   stage.resize()
+  // Shown only once the room is textured and the shaders are compiled, so it never stutters into view.
+  kit.settled().then(async () => {
+    await renderer.compileAsync(scene, camera).catch(() => {})
+    stage.hold = false
+    stage.canvas.classList.add('ready')
+    stage.request()
+  })
 
   return {
     setFilms,

@@ -156,19 +156,40 @@ function footer() {
 // Sections fade up as they come into view.
 const reveal = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target) }
-}, { threshold: 0.08 })
+}, { rootMargin: '0px 0px 12% 0px' })
 new MutationObserver(() => view.querySelectorAll('.reveal:not(.in)').forEach((n) => reveal.observe(n))).observe(view, { childList: true, subtree: true })
+
+// The frame (sidebar, top bar, footer) is only rebuilt when the person or the unread count changes.
+let frameKey = ''
+function mountShell(path) {
+  const key = [!state.user && path === '/', state.user?.name, state.unread].join('|')
+  if (key !== frameKey || !view.isConnected) {
+    frameKey = key
+    app.replaceChildren(...shell(path))
+  }
+  for (const a of app.querySelectorAll('a.nav-link')) a.toggleAttribute('aria-current', a.pathname === location.pathname)
+}
+const pause = (ms) => new Promise((done) => setTimeout(done, ms))
 
 let turn = 0
 async function render() {
   const mine = ++turn
   const path = location.pathname.replace(/(.)\/$/, '$1')
   closeModal()
-  leave()
   const found = ROUTES.find(([pattern]) => pattern.test(path))
   if (found?.[3] && !state.user) return go(`/signin?next=${encodeURIComponent(path)}`, { replace: true })
-  app.replaceChildren(...shell(path))
-  view.replaceChildren(el('div', { class: 'wrap page' }, skeleton(10)))
+  if (view.hasChildNodes()) {
+    view.classList.add('leaving')
+    await pause(130)
+    if (mine !== turn) return
+  }
+  leave()
+  mountShell(path)
+  // A skeleton only when the next page is actually slow, so quick changes never flash.
+  const slow = setTimeout(() => {
+    view.replaceChildren(el('div', { class: 'wrap page' }, skeleton(10)))
+    view.classList.remove('leaving')
+  }, 220)
   document.title = found?.[2] ? `${found[2]} · Cinematic Showcase` : 'Cinematic Showcase'
   window.scrollTo({ top: 0, behavior: 'instant' })
   document.body.classList.toggle('home', !state.user && path === '/')
@@ -183,9 +204,10 @@ async function render() {
     page = el('div', { class: 'wrap page' }, emptyState(e.status === 404 ? 'Not found' : 'This page could not load', e.message,
       button('btn primary', 'Try again', render), link('/discover', { class: 'btn ghost', text: 'Go to Discover' })))
   }
+  clearTimeout(slow)
   if (mine !== turn) return
   view.replaceChildren(page)
-  view.classList.remove('enter')
+  view.classList.remove('enter', 'leaving')
   void view.offsetWidth
   view.classList.add('enter')
   if (filmById(path.split('/')[2])) document.title = `${filmById(path.split('/')[2]).title} · Cinematic Showcase`

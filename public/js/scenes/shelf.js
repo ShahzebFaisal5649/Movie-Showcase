@@ -1,87 +1,130 @@
-// Viewing history as stacks of film cans, one stack per decade. Drag to turn; hover to read a stack.
+// Viewing history as stacks of film cans on a wooden shelf unit, one stack per decade. Drag to turn; hover to read a stack.
 import { createStage } from './stage.js'
 
+const PITCH = 1.56 // shelf space per stack
+const TIER = 2.15 // height of one shelf
+const STEP = 0.23 // height of one can
+
 export async function mountShelf(host, decades) {
-  const stage = await createStage(host, { fov: 34, shadows: true, height: (w) => Math.round(Math.max(280, Math.min(400, w * 0.45))) })
-  const { THREE, scene, camera, still } = stage
-  const kit = await import('./kit.js')
-  kit.environment(stage, 0.8)
   const readout = document.createElement('p')
   readout.className = 'readout'
+  const stage = await createStage(host, { fov: 30, shadows: true, height: () => host.clientHeight - 40 })
+  const { THREE, scene, camera, renderer, still } = stage
+  stage.hold = true
+  const kit = await import('./kit.js')
+  const redraw = () => stage.request()
+  kit.environment(stage, 0.9)
   host.append(readout)
   const total = decades.reduce((n, [, c]) => n + c, 0)
   const say = (i) => { readout.textContent = i == null ? `${total} film${total === 1 ? '' : 's'} across ${decades.length} decade${decades.length === 1 ? '' : 's'}` : `${decades[i][0]}s: ${decades[i][1]} film${decades[i][1] === 1 ? '' : 's'}` }
   say(null)
 
-  scene.add(new THREE.HemisphereLight(0xfff2dc, 0x17120b, 1.1))
-  const fill = new THREE.DirectionalLight(0xbcd0ff, 1.2)
-  fill.position.set(-6, 4, 3)
-  scene.add(fill)
-  const sun = new THREE.DirectionalLight(0xffe4b8, 2.4)
-  sun.position.set(5, 9, 6)
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 })
-  scene.add(sun)
+  scene.add(new THREE.HemisphereLight(0xfff2dc, 0x1c0b0d, 0.8))
+  const lamp = new THREE.DirectionalLight(0xffe4b8, 2.2)
+  lamp.position.set(3, 7, 9)
+  lamp.castShadow = true
+  lamp.shadow.mapSize.set(1024, 1024)
+  lamp.shadow.bias = -0.0005
+  Object.assign(lamp.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 })
+  const rim = new THREE.DirectionalLight(0xff9a8a, 0.8)
+  rim.position.set(-7, 3, 2)
+  scene.add(lamp, rim)
 
   const world = new THREE.Group()
   scene.add(world)
-  const width = decades.length * 1.7
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.2, 2.4), kit.wood(() => stage.request(), [Math.max(1, decades.length / 2), 1], { color: 0xb08666 }))
-  board.position.y = -0.1
-  board.receiveShadow = true
-  world.add(board)
+
+  const can = new THREE.CylinderGeometry(0.66, 0.66, 0.2, 48)
+  const rimShape = new THREE.TorusGeometry(0.645, 0.026, 10, 64).rotateX(Math.PI / 2)
+  const ridgeShape = new THREE.TorusGeometry(0.46, 0.014, 8, 64).rotateX(Math.PI / 2)
+  const hub = new THREE.CylinderGeometry(0.19, 0.19, 0.035, 32)
+  const paperShape = new THREE.PlaneGeometry(0.52, 0.17).rotateX(-Math.PI / 2)
+  // The strip of camera tape on the side of a can.
+  const tapeShape = new THREE.CylinderGeometry(0.663, 0.663, 0.085, 24, 1, true, -0.42, 0.84)
+  const tin = new THREE.MeshStandardMaterial({ color: 0xc6cbd0, metalness: 1, roughness: 0.38 })
+  const tinWorn = new THREE.MeshStandardMaterial({ color: 0xa9adb0, metalness: 1, roughness: 0.5 })
+  const red = new THREE.MeshStandardMaterial({ color: 0x7a1020, roughness: 0.45, metalness: 0.2 })
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf1e2bd, roughness: 0.9 })
+  const board = kit.wood(redraw, [3, 0.6], { color: 0xc09070 })
+  const panelWood = kit.wood(redraw, [3, 1.2], { color: 0x5a372c })
 
   const tallest = Math.max(...decades.map(([, c]) => c))
-  const can = new THREE.CylinderGeometry(0.66, 0.66, 0.2, 40)
-  const lid = new THREE.CylinderGeometry(0.2, 0.2, 0.22, 24)
-  // The pressed rims of a tin film can, and the paper label on its lid.
-  const rimShape = new THREE.TorusGeometry(0.64, 0.028, 10, 64).rotateX(Math.PI / 2)
-  const ridgeShape = new THREE.TorusGeometry(0.46, 0.012, 8, 64).rotateX(Math.PI / 2)
-  const paperShape = new THREE.PlaneGeometry(0.5, 0.17).rotateX(-Math.PI / 2)
-  const cans = []
-  decades.forEach(([decade, count], i) => {
-    const x = (i - (decades.length - 1) / 2) * 1.7
-    // Tall libraries are scaled so the highest stack stays in view.
-    const shown = Math.max(1, Math.round((count / tallest) * Math.min(tallest, 12)))
-    for (let n = 0; n < shown; n++) {
-      const metal = new THREE.MeshStandardMaterial({ color: n === shown - 1 ? 0xf2f2f2 : 0xc9ced4, metalness: 1, roughness: 0.34, envMapIntensity: 1.2 })
-      const mesh = new THREE.Mesh(can, metal)
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.userData = { i, y: 0.11 + n * 0.23, delay: i * 0.12 + n * 0.07 }
-      const cap = new THREE.Mesh(lid, new THREE.MeshStandardMaterial({ color: 0x1f1b15, roughness: 0.5 }))
-      mesh.add(cap)
-      for (const y of [-0.085, 0.085]) { const edge = new THREE.Mesh(rimShape, metal); edge.position.y = y; mesh.add(edge) }
-      if (n === shown - 1) {
-        const ridge = new THREE.Mesh(ridgeShape, metal)
-        ridge.position.y = 0.102
-        const paper = new THREE.Mesh(paperShape, new THREE.MeshStandardMaterial({ color: 0xfff0cc, roughness: 0.9 }))
-        paper.position.set(0, 0.113, 0.34)
-        cap.material.color.set(0x7a1020)
-        mesh.add(ridge, paper)
-      }
-      mesh.position.set(x + Math.sin(n * 2.3 + i) * 0.045, mesh.userData.y, Math.cos(n * 1.7) * 0.045)
-      world.add(mesh)
-      cans.push(mesh)
-    }
-    const label = document.createElement('canvas')
-    label.width = 256
-    label.height = 96
-    const g = label.getContext('2d')
+  let cans = []
+  let columns = 0
+  let span = 1
+  let tall = 1
+
+  const slab = (w, h, d, material, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = mesh.receiveShadow = true
+    world.add(mesh)
+  }
+
+  function label(text, x, y) {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 80
+    const g = c.getContext('2d')
     g.fillStyle = '#fff4d6'
-    g.fillRect(0, 0, 256, 96)
+    g.fillRect(0, 0, 256, 80)
     g.fillStyle = '#160a0c'
-    g.font = '600 54px Instrument Sans, sans-serif'
+    g.font = '600 46px "Instrument Sans", sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(`${decade}s`, 128, 50)
-    const texture = new THREE.CanvasTexture(label)
+    g.fillText(text, 128, 43)
+    const texture = new THREE.CanvasTexture(c)
     texture.colorSpace = THREE.SRGBColorSpace
-    const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.39), new THREE.MeshBasicMaterial({ map: texture }))
-    tag.position.set(x, -0.1, 1.22)
+    texture.anisotropy = 4
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }))
+    tag.position.set(x, y, 1.012)
     world.add(tag)
-  })
+  }
 
-  let yaw = -0.25
+  // A wide screen gets two shelves, a phone three or more, so the cans stay large.
+  function build(cols) {
+    for (const node of [...world.children]) { world.remove(node); if (node.geometry && ![can, rimShape, ridgeShape, hub, paperShape, tapeShape].includes(node.geometry)) node.geometry.dispose(); node.material?.map && node.material.isMeshBasicMaterial && node.material.map.dispose() }
+    cans = []
+    columns = cols
+    const rows = Math.ceil(decades.length / cols)
+    span = cols * PITCH + 0.5
+    tall = rows * TIER + 0.3
+    const base = -tall / 2
+    slab(span, tall, 0.12, panelWood, 0, 0, -0.95)
+    for (const side of [-1, 1]) slab(0.16, tall + 0.1, 2, board, side * (span / 2 + 0.06), 0, 0)
+    for (let r = 0; r <= rows; r++) slab(span + 0.28, 0.3, 2, board, 0, base + r * TIER + 0.02, 0)
+    decades.forEach(([decade, count], i) => {
+      const row = rows - 1 - Math.floor(i / cols)
+      const inRow = Math.min(cols, decades.length - Math.floor(i / cols) * cols)
+      const x = ((i % cols) - (inRow - 1) / 2) * PITCH
+      const floor = base + row * TIER + 0.17
+      const shown = Math.max(1, Math.round((count / tallest) * Math.min(tallest, 7)))
+      for (let n = 0; n < shown; n++) {
+        const top = n === shown - 1
+        const mesh = new THREE.Mesh(can, (i + n) % 3 ? tin : tinWorn)
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.userData = { i, y: floor + 0.1 + n * STEP, delay: i * 0.07 + n * 0.05 }
+        for (const y of [-0.085, 0.085]) { const edge = new THREE.Mesh(rimShape, mesh.material); edge.position.y = y; mesh.add(edge) }
+        const tape = new THREE.Mesh(tapeShape, cream)
+        tape.rotation.y = Math.sin(n * 5.1 + i * 2.3) * 0.35
+        mesh.add(tape)
+        if (top) {
+          const ridge = new THREE.Mesh(ridgeShape, mesh.material)
+          ridge.position.y = 0.102
+          const cap = new THREE.Mesh(hub, red)
+          cap.position.y = 0.112
+          const paper = new THREE.Mesh(paperShape, cream)
+          paper.position.set(0, 0.104, 0.33)
+          mesh.add(ridge, cap, paper)
+        }
+        mesh.position.set(x + Math.sin(n * 2.3 + i) * 0.04, mesh.userData.y, Math.cos(n * 1.7) * 0.05)
+        world.add(mesh)
+        cans.push(mesh)
+      }
+      label(`${decade}s`, x, floor - 0.15)
+    })
+  }
+
+  let yaw = -0.16
   let drag = null
   let hovered = null
   let born = null
@@ -92,7 +135,7 @@ export async function mountShelf(host, decades) {
   addEventListener('pointerup', release)
   function release() { drag = null }
   stage.canvas.addEventListener('pointermove', (e) => {
-    if (drag) yaw = Math.max(-0.9, Math.min(0.9, drag.yaw + (e.clientX - drag.x) / 250))
+    if (drag) yaw = Math.max(-0.5, Math.min(0.5, drag.yaw + (e.clientX - drag.x) / 300))
     const box = stage.canvas.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1), camera)
     const hit = ray.intersectObjects(cans, false)[0]?.object.userData.i
@@ -100,25 +143,41 @@ export async function mountShelf(host, decades) {
     stage.request()
   })
 
-  let distance = 10
-  stage.onSize = (w, h) => { distance = Math.max(7, ((width + 1.2) * 1.52) / Math.max(0.8, w / h)) }
+  let distance = 12
+  stage.onSize = (w, h) => {
+    const aspect = w / h
+    const cols = Math.min(decades.length, aspect > 1.4 ? Math.max(3, Math.ceil(decades.length / 2)) : 3)
+    if (cols !== columns) build(cols)
+    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    distance = Math.max((tall / 2 + 0.35) / half, (span / 2 + 0.55) / (half * aspect)) + 0.7
+    renderer.shadowMap.needsUpdate = true
+  }
   stage.update = (dt, time) => {
     born ??= time
     const age = still.matches ? 99 : time - born
     let busy = false
     for (const mesh of cans) {
-      const t = Math.max(0, Math.min(1, (age - mesh.userData.delay) / 0.5))
+      const t = Math.max(0, Math.min(1, (age - mesh.userData.delay) / 0.45))
       if (t < 1) busy = true
       mesh.visible = t > 0
-      const lift = mesh.userData.i === hovered ? 0.12 : 0
-      mesh.position.y = mesh.userData.y + (1 - t) ** 2 * 3 + lift
+      const goal = mesh.userData.y + (mesh.userData.i === hovered ? 0.1 : 0)
+      const settled = goal + (1 - t) ** 3 * 0.5
+      mesh.position.y += t < 1 ? settled - mesh.position.y : (goal - mesh.position.y) * 0.25
+      if (Math.abs(goal - mesh.position.y) > 0.002) busy = true
     }
     world.rotation.y += (yaw - world.rotation.y) * 0.15
     if (Math.abs(yaw - world.rotation.y) > 0.002) busy = true
-    camera.position.set(0, distance * 0.5, distance)
-    camera.lookAt(0, 0.8, 0)
+    camera.position.set(0, distance * 0.24, distance)
+    camera.lookAt(0, -0.1, 0)
     return busy
   }
   stage.resize()
-  return () => { removeEventListener('pointerup', release); stage.dispose() }
+  kit.settled().then(async () => {
+    await renderer.compileAsync(scene, camera).catch(() => {})
+    born = null
+    stage.hold = false
+    stage.canvas.classList.add('ready')
+    stage.request()
+  })
+  return () => { removeEventListener('pointerup', release); readout.remove(); stage.dispose() }
 }

@@ -210,12 +210,22 @@ export const leave = () => { while (cleanups.length) cleanups.pop()() }
 
 /* ---------- Film components ---------- */
 
+// A designed title card is always there; the artwork fades in over it, so a slow or failed
+// download never leaves a blank box.
 export function posterImage(film, eager) {
-  const fallback = () => el('div', { class: 'poster missing', role: 'img', 'aria-label': film.title }, el('strong', { text: film.title }), el('span', { text: film.year || '' }))
-  if (!film.poster) return fallback()
-  const img = el('img', { class: 'poster', src: film.poster, alt: `Poster for ${film.title}`, loading: eager ? 'eager' : 'lazy' })
-  img.addEventListener('error', () => img.replaceWith(fallback()))
-  return img
+  const box = el('div', { class: 'poster', role: 'img', 'aria-label': film.poster ? `Poster for ${film.title}` : film.title },
+    el('span', { class: 'title-card', 'aria-hidden': 'true' }, el('strong', { text: film.title }), el('span', { text: film.year || '' })))
+  if (!film.poster) return box
+  const img = el('img', { alt: '', decoding: 'async', loading: eager ? 'eager' : 'lazy' })
+  img.addEventListener('load', () => box.classList.add('loaded'))
+  img.addEventListener('error', () => img.remove())
+  if (film.poster.includes('/w500/')) {
+    img.sizes = eager ? '(max-width: 600px) 60vw, 320px' : 'auto, 220px'
+    img.srcset = [185, 342, 500].map((w) => `${film.poster.replace('/w500/', `/w${w}/`)} ${w}w`).join(', ')
+  }
+  img.src = film.poster
+  box.append(img)
+  return box
 }
 
 export function scoreLine(film) {
@@ -323,3 +333,10 @@ export function countUp(value, format = (n) => String(Math.round(n))) {
   requestAnimationFrame(step)
   return node
 }
+
+/** A fanned stack of small posters. One that cannot load leaves a plain card, not a broken image. */
+export const fan = (posters, props = {}) => el('span', { class: 'fan', ...props }, posters.filter(Boolean).map((src) => {
+  const img = el('img', { src: src.replace('/w500/', '/w185/'), alt: '', loading: 'lazy' })
+  img.addEventListener('error', () => img.replaceWith(el('i')))
+  return img
+}))

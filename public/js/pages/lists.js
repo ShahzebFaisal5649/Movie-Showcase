@@ -1,4 +1,4 @@
-import { el, link, button, state, api, keep, card, posterImage, emptyState, pageHead, openModal, closeModal, confirmModal, form, field, go, needAccount, toast, icon } from '../core.js'
+import { el, link, button, state, api, keep, card, posterImage, emptyState, pageHead, openModal, closeModal, confirmModal, form, field, go, needAccount, toast, icon, fan } from '../core.js'
 
 const fields = (list = {}) => [
   field('Title', el('input', { name: 'title', required: true, maxlength: '80', value: list.title || '' })),
@@ -17,7 +17,7 @@ export function newList(film) {
 }
 
 export const listCard = (l) => link(`/list/${l.id}`, { class: 'list-card' },
-  el('span', { class: 'fan' }, l.posters.filter(Boolean).map((p) => el('img', { src: p, alt: '', loading: 'lazy' }))),
+  fan(l.posters),
   el('strong', { text: l.title }),
   el('small', { class: 'muted', text: [`${l.count} film${l.count === 1 ? '' : 's'}`, l.name && !l.mine && `by ${l.name}`, l.mine && l.visibility === 'private' && 'Private', l.mine && l.visibility === 'link' && 'Link only'].filter(Boolean).join(' · ') }))
 

@@ -13,7 +13,7 @@ export async function mountBooth(host) {
   key.position.set(2.5, 4, 3)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
-  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 })
+  Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 })
   key.shadow.bias = -0.0004
   const rim = new THREE.DirectionalLight(0xff8a7a, 1.4)
   rim.position.set(-3, 1.5, -2.5)
@@ -27,6 +27,22 @@ export async function mountBooth(host) {
   const edge = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.018, 12, 128), kit.brass())
   edge.rotation.x = Math.PI / 2
   world.add(top, edge)
+
+  // The table stands on a turned column and a weighted foot on the carpet, so nothing hangs in the air.
+  const wooden = top.material
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 1.25, 40), wooden)
+  column.position.y = -0.71
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.09, 64), wooden)
+  foot.position.y = -1.37
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), kit.carpet(redraw, [8, 5], { color: 0xb04650 }))
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = -1.42
+  floor.receiveShadow = true
+  const ground = kit.contactShadow(2, 2, 0.8)
+  ground.position.y = -1.415
+  column.castShadow = foot.castShadow = true
+  world.add(column, foot)
+  scene.add(floor, ground)
 
   const backdrop = kit.curtain(16, 7, kit.velvet(redraw, [6, 3], 0x55101a), 22, 0.22)
   backdrop.position.set(0, 1.2, -3.4)
@@ -57,8 +73,8 @@ export async function mountBooth(host) {
   stage.update = (dt) => {
     if (!drag && !still.matches) yaw += dt * 0.22
     world.rotation.y = yaw
-    camera.position.set(0, 2.15, 5.1)
-    camera.lookAt(0, 0.6, 0)
+    camera.position.set(0, 2.25, 6.7)
+    camera.lookAt(0, -0.02, 0)
     return !still.matches
   }
   renderer.shadowMap.needsUpdate = true
